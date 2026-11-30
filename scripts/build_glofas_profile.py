@@ -153,7 +153,7 @@ def allocate_shared_hydraulic_inflow(
             continue
 
         capacities = group["p_nom"]
-        heights = group["damheight_m"]
+        heights = group["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
 
         if not np.isfinite(capacities).all() or (capacities <= 0).any():
             raise ValueError(
