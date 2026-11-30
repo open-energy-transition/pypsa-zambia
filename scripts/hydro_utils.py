@@ -20,6 +20,9 @@ def resolve_hydraulic_heads(
     An optional default is used for missing or zero legacy values.
     Explicitly supplied invalid hydraulic heads raise an error.
     """
+    plants = plants.rename(columns=str.lower)
+    legacy_column = legacy_column.lower()
+
     heads = pd.to_numeric(
         plants.get(
             legacy_column,
