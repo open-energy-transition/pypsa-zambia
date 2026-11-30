@@ -179,13 +179,16 @@ def allocate_shared_hydraulic_inflow(
         profiles = discharge.loc[:, group.index]
         reference = profiles.iloc[:, 0]
 
+        # TODO Resolve GloFAS snapping at the shared hydraulic resource level.
         if not np.allclose(
             profiles.to_numpy(),
             reference.to_numpy()[:, None],
         ):
             raise ValueError(
                 f"Different discharge profiles for hydraulic resource "
-                f"{resource_id!r}."
+                f"{resource_id!r} across plants {group.index.tolist()}. "
+                "Check whether the installations are snapped to different "
+                "GloFAS grid cells."
             )
 
         shares = capacities / capacities.sum()
