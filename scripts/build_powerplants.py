@@ -143,7 +143,8 @@ Optional columns:
   both use ``kariba_north_bank``.
 
 - ``hydraulic_head_m``: effective hydraulic head in metres, distinct
-  from the structural dam height. When provided, this value takes
+  from the structural dam height. Lowercase snake_case is recommended
+  for this attribute. When provided, this value takes
   precedence over ``DamHeight_m`` in hydro inflow calculations and
   cascade energy conversion ratios. Missing values fall back to
   ``DamHeight_m`` for backward compatibility. Standard GloFAS
