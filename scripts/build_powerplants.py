@@ -137,7 +137,10 @@ Optional columns:
   consistent hydraulic heads, hydro technologies and discharge profiles.
   This attribute must not be used to group installations connected in
   series within a hydro cascade. Missing or empty values preserve the
-  default inflow calculation.
+  default inflow calculation. The identifier can be any non-empty string,
+  provided that installations sharing the same hydraulic resource use
+  the same value. For example, Kariba North Bank and its extension can
+  both use ``kariba_north_bank``.
 
 - ``hydraulic_head_m``: effective hydraulic head in metres, distinct
   from the structural dam height. When provided, this value takes
