@@ -869,7 +869,20 @@ validation:
   interconnectors:
     enable: true
     download_data: true
+    direct_only: false
 ```
+
+Set `direct_only: true` to retain only physical interconnections between
+Zambia and neighbouring countries.
+
+National import availability and export demand are preserved and
+allocated across direct interconnectors proportionally to their transfer
+capacities. The import marginal cost is weighted by the original import
+volumes.
+
+This approach represents aggregate national trade rather than observed
+bilateral physical flows. The default configuration preserves the existing
+SAPP topology.
 
 ## Biomass Potential
 

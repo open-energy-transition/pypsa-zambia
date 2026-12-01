@@ -216,39 +216,56 @@ def add_interconnectors(
         )
 
         capacities = power_pool_links.groupby(neighbours)["capacity_mw"].sum()
+        total_capacity = capacities.sum()
 
-        connected = power_pool_countries["country"].isin(capacities.index)
-        active_trade = power_pool_countries["generation_gwh"].ne(
-            0
-        ) | power_pool_countries["demand_gwh"].ne(0)
+        if total_capacity <= 0:
+            raise ValueError("No direct interconnector capacity available.")
 
-        excluded = power_pool_countries.loc[~connected & active_trade]
+        total_imports = power_pool_countries["generation_gwh"].sum()
+        total_exports = power_pool_countries["demand_gwh"].sum()
 
-        for _, row in excluded.iterrows():
-            logger.warning(
-                "Excluding trade with %s: no direct interconnector "
-                "(imports %.2f GWh, exports %.2f GWh).",
-                row["country"],
-                row["generation_gwh"],
-                row["demand_gwh"],
+        if total_exports * 1000 / hours_per_year > total_capacity:
+            raise ValueError("National export demand exceeds direct transfer capacity.")
+
+        if total_imports * 1000 / hours_per_year > total_capacity:
+            raise ValueError(
+                "National import availability exceeds direct transfer capacity."
             )
 
-        power_pool_countries = power_pool_countries.loc[connected].copy()
+        import_cost = (
+            (
+                power_pool_countries["generation_gwh"]
+                * power_pool_countries["marginal_cost"]
+            ).sum()
+            / total_imports
+            if total_imports > 0
+            else 0.0
+        )
 
-        for _, row in power_pool_countries.iterrows():
-            capacity = capacities.at[row["country"]]
-            max_energy = capacity * hours_per_year / 1000
+        power_pool_countries = power_pool_countries.loc[
+            power_pool_countries["country"].isin(capacities.index)
+        ].copy()
 
-            if max(row["demand_gwh"], row["generation_gwh"]) > max_energy:
-                logger.warning(
-                    "Trade with %s exceeds direct interconnector capacity: "
-                    "imports %.2f GWh, exports %.2f GWh, "
-                    "maximum annual transfer %.2f GWh.",
-                    row["country"],
-                    row["generation_gwh"],
-                    row["demand_gwh"],
-                    max_energy,
-                )
+        missing = capacities.index.difference(power_pool_countries["country"])
+
+        if len(missing):
+            raise ValueError(
+                f"Missing country data for direct interconnectors: {list(missing)}"
+            )
+
+        shares = power_pool_countries["country"].map(capacities) / total_capacity
+
+        power_pool_countries["generation_gwh"] = shares * total_imports
+        power_pool_countries["demand_gwh"] = shares * total_exports
+        power_pool_countries["marginal_cost"] = import_cost
+
+        logger.warning(
+            "Allocating national trade to direct interconnectors by capacity: "
+            "%.2f GWh import availability and %.2f GWh export demand. "
+            "These allocations do not represent observed bilateral flows.",
+            total_imports,
+            total_exports,
+        )
 
     substation_dict = {
         row["name"]: (row["lat"], row["lon"]) for _, row in substations.iterrows()
