@@ -192,6 +192,7 @@ def add_interconnectors(
     distance_crs,
     hours_per_year=8760,
     direct_only=False,
+    capacity_overrides_mw=None,
 ):
     """Add foreign buses, interconnectors, and trade components to the network.
 
@@ -209,6 +210,22 @@ def add_interconnectors(
         )
 
         power_pool_links = power_pool_links.loc[mask].copy()
+
+        if capacity_overrides_mw:
+            overrides = pd.Series(capacity_overrides_mw, dtype=float)
+
+            unknown = overrides.index.difference(power_pool_links["name"])
+            if len(unknown):
+                raise ValueError(f"Unknown direct interconnectors: {list(unknown)}")
+
+            if overrides.isna().any() or overrides.le(0).any():
+                raise ValueError("Interconnector capacity overrides must be positive.")
+
+            updated = power_pool_links["name"].map(overrides)
+
+            power_pool_links["capacity_mw"] = updated.fillna(
+                power_pool_links["capacity_mw"]
+            )
 
         neighbours = power_pool_links["to_country"].where(
             power_pool_links["from_country"].eq("ZM"),

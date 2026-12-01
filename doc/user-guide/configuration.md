@@ -880,9 +880,18 @@ allocated across direct interconnectors proportionally to their transfer
 capacities. The import marginal cost is weighted by the original import
 volumes.
 
-This approach represents aggregate national trade rather than observed
-bilateral physical flows. The default configuration preserves the existing
-SAPP topology.
+This approach approximates aggregate national net trade rather than
+observed bilateral physical flows. Imports remain dispatchable and may
+offset export demand at foreign buses. Consequently, gross physical
+imports and exports are not guaranteed to match the reported volumes.
+
+Year-specific capacity overrides can be defined through
+`direct_capacity_overrides_mw`. The 2023 values are based on the
+[Zambia Integrated Resource Plan](https://www.moe.gov.zm/wp-content/uploads/2023/12/IRP-Summary-Report_2023.12.05_Final.pdf),
+Table 6.4, page 60. The existing Kazungula capacity assumption is retained
+pending verification.
+
+The default configuration preserves the existing SAPP topology.
 
 ## Biomass Potential
 

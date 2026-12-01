@@ -210,6 +210,13 @@ validation:
     # Allocate national trade volumes across direct links by capacity.
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
+    # Zambia IRP 2023, Table 6.4, page 60.
+    # Applied only in direct interconnector mode.
+    direct_capacity_overrides_mw:
+      2023:
+        Kariba-330kV: 1400
+        CEC-Copperbelt-220kV: 460
+        Sesheke-220kV: 230
   custom_powerplants:
     enable: true
     download_data: true

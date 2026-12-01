@@ -467,6 +467,9 @@ if __name__ == "__main__":
             direct_only=snakemake.config["validation"]["interconnectors"].get(
                 "direct_only", False
             ),
+            capacity_overrides_mw=snakemake.config["validation"]["interconnectors"]
+            .get("direct_capacity_overrides_mw", {})
+            .get(snapshot_year, {}),
         )
     else:
         logger.info(
