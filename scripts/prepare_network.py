@@ -464,6 +464,9 @@ if __name__ == "__main__":
             power_pool_links,
             substations,
             distance_crs=snakemake.config["crs"]["distance_crs"],
+            direct_only=snakemake.config["validation"]["interconnectors"].get(
+                "direct_only", False
+            ),
         )
     else:
         logger.info(

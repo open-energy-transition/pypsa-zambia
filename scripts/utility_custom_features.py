@@ -191,8 +191,65 @@ def add_interconnectors(
     substations,
     distance_crs,
     hours_per_year=8760,
+    direct_only=False,
 ):
-    """Add foreign buses, interconnectors, and trade components to the network."""
+    """Add foreign buses, interconnectors, and trade components to the network.
+
+    If direct_only is enabled, retain only direct connections between
+    Zambia and neighbouring countries.
+    """
+    if direct_only:
+        mask = power_pool_links["from_country"].eq("ZM") ^ power_pool_links[
+            "to_country"
+        ].eq("ZM")
+
+        logger.info(
+            "Excluding %d links outside Zambia's borders.",
+            (~mask).sum(),
+        )
+
+        power_pool_links = power_pool_links.loc[mask].copy()
+
+        neighbours = power_pool_links["to_country"].where(
+            power_pool_links["from_country"].eq("ZM"),
+            power_pool_links["from_country"],
+        )
+
+        capacities = power_pool_links.groupby(neighbours)["capacity_mw"].sum()
+
+        connected = power_pool_countries["country"].isin(capacities.index)
+        active_trade = power_pool_countries["generation_gwh"].ne(
+            0
+        ) | power_pool_countries["demand_gwh"].ne(0)
+
+        excluded = power_pool_countries.loc[~connected & active_trade]
+
+        for _, row in excluded.iterrows():
+            logger.warning(
+                "Excluding trade with %s: no direct interconnector "
+                "(imports %.2f GWh, exports %.2f GWh).",
+                row["country"],
+                row["generation_gwh"],
+                row["demand_gwh"],
+            )
+
+        power_pool_countries = power_pool_countries.loc[connected].copy()
+
+        for _, row in power_pool_countries.iterrows():
+            capacity = capacities.at[row["country"]]
+            max_energy = capacity * hours_per_year / 1000
+
+            if max(row["demand_gwh"], row["generation_gwh"]) > max_energy:
+                logger.warning(
+                    "Trade with %s exceeds direct interconnector capacity: "
+                    "imports %.2f GWh, exports %.2f GWh, "
+                    "maximum annual transfer %.2f GWh.",
+                    row["country"],
+                    row["generation_gwh"],
+                    row["demand_gwh"],
+                    max_energy,
+                )
+
     substation_dict = {
         row["name"]: (row["lat"], row["lon"]) for _, row in substations.iterrows()
     }

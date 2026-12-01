@@ -206,6 +206,7 @@ validation:
   interconnectors:
     enable: false
     download_data: false
+    direct_only: false  # Retain only direct cross-border links with Zambia
   custom_powerplants:
     enable: true
     download_data: true
