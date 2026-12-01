@@ -206,7 +206,10 @@ validation:
   interconnectors:
     enable: false
     download_data: false
-    direct_only: false  # Retain only direct cross-border links with Zambia
+    # Restrict interconnectors to direct connections with Zambia.
+    # Trade with indirectly connected countries is excluded with a warning.
+    # Fixed export demand may exceed the available direct transfer capacity.
+    direct_only: false
   custom_powerplants:
     enable: true
     download_data: true
