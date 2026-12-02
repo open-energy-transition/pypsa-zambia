@@ -911,8 +911,27 @@ The two DRC connections are represented as one aggregated 460 MW link.
 Planned interconnectors are excluded from the historical topology.
 The existing 70 MW assumption for Kazungula remains unverified.
 
-Corrections to foreign-foreign connections identified in #432 remain
-outside the scope of the direct interconnector representation.
+#### SAPP data cross-check for 2023
+
+The [interconnector review in #432](https://github.com/open-energy-transition/pypsa-zambia/issues/432#issuecomment-7037966435)
+was compared against Zambia IRP 2023, Table 6.4.
+
+| Interconnector | Decision |
+| --- | --- |
+| Kariba North-South | Retain aggregated capacity of 1400 MW, confirmed by IRP. |
+| CEC-Copperbelt | Replace 600 MW with 460 MW, aggregating Luano-Karavia and Michelo-Karavia. |
+| Sesheke-Zambezi | Retain the IRP naming and update capacity from 300 to 230 MW. |
+| Victoria Falls-Hwange | Not independently confirmed as operational. IRP lists Livingstone-Hwange as planned. |
+| Kazungula | Retain the original 70 MW assumption pending capacity verification. |
+| ZiZaBoNa and TAZA | Exclude planned connections from the 2023 topology. |
+| Matimba-Phokoje, Phokoje-Insukamini, Francistown-Marvel, Nzhelele-Triangle | Excluded in direct mode. |
+| Songo-Bindura, Cahora Bassa, Arnot-Maputo, Komatipoort-Ressano Garcia | Excluded in direct mode. |
+| Camden-Edwaleni, Edwaleni-Maputo, Eskom-LEC | Excluded in direct mode. |
+| Aries-Kokerboom, Aggeneis-Harib, Caprivi | Excluded in direct mode, avoiding the incorrect representation of Caprivi as a cross-border link. |
+| Matambo-Phombeya, ANNA | Outside the 2023 direct Zambia topology. |
+
+The legacy regional dataset is retained for backward compatibility.
+The direct topology does not depend on its foreign-foreign connections.
 
 ## Biomass Potential
 
