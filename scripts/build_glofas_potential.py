@@ -67,8 +67,8 @@ def extract_inflow_df(
         dims="plant",
         coords={"plant": ppl_hydro_df.index},
     )
-    # Height may be unknown especially for smaller reservoirs
-    ppl_height_m = resolve_hydraulic_heads(
+    # Hydraulic head may be unknown especially for smaller reservoirs
+    hydraulic_heads = resolve_hydraulic_heads(
         ppl_hydro_df,
         default=DEFAULT_DAMHEIGHT_M,
     )
@@ -89,9 +89,9 @@ def extract_inflow_df(
 
     ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
 
-    # To get hydro potential inflow must be multiplied by height, g and a scaling factor
+    # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(ppl_height_m, axis="columns")
+    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
     ppl_hydro_inflow_df = ppl_hydro_inflow_df * HYDRO_MULTIPLIER
 
     start = snapshots["start"]

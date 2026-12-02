@@ -149,11 +149,11 @@ def build_era5_cascade_hydraulic_inflow(
 
     discharge = water_volume_to_discharge(local_water_volume)
 
-    dam_heights = resolve_hydraulic_heads(cascade_powerplants)
+    hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         discharge,
-        dam_heights,
+        hydraulic_heads,
     )
 
     if clip_min_inflow is not None:
@@ -313,21 +313,22 @@ def water_volume_to_discharge(water_volume: pd.DataFrame) -> pd.DataFrame:
 
 def discharge_to_hydraulic_inflow(
     discharge: pd.DataFrame,
-    dam_heights: pd.Series,
+    hydraulic_heads: pd.Series,
     multiplier: float = 1.0,
 ) -> pd.DataFrame:
     """
     Convert discharge [m3/s] to hydraulic inflow [MW].
 
     This follows the existing PyPSA-Earth GloFAS convention:
-    discharge * dam height * rho_water * g / 1e6 * multiplier,
+    discharge * hydraulic head * rho_water * g / 1e6 * multiplier,
     with rho_water = 1000 kg/m3 and g = 10 m/s2.
     """
-    missing = sorted(set(discharge.columns) - set(dam_heights.index))
+    missing = sorted(set(discharge.columns) - set(hydraulic_heads.index))
 
     if missing:
         raise ValueError(
-            "Missing dam heights for cascade plants: " + ", ".join(map(str, missing))
+            "Missing hydraulic heads for cascade plants: "
+            + ", ".join(map(str, missing))
         )
 
     if multiplier <= 0:
@@ -337,7 +338,7 @@ def discharge_to_hydraulic_inflow(
 
     return (
         discharge.mul(
-            dam_heights[discharge.columns],
+            hydraulic_heads[discharge.columns],
             axis="columns",
         )
         * scaling
@@ -376,11 +377,11 @@ def build_glofas_cascade_hydraulic_inflow(
         routing_hours,
     )
 
-    dam_heights = resolve_hydraulic_heads(cascade_powerplants)
+    hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         local_discharge,
-        dam_heights,
+        hydraulic_heads,
         multiplier=multiplier,
     )
 
