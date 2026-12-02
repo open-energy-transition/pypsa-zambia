@@ -153,8 +153,62 @@ def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs):
     return n
 
 
-def add_trade_components(n, power_pool_countries, hours_per_year=8760):
-    """Add import loads and export generators for neighbouring countries."""
+def build_monthly_trade_profiles(snapshots, monthly_trade_profile):
+    """Convert monthly energy shares into hourly profiles per annual GWh."""
+    if not isinstance(snapshots, pd.DatetimeIndex):
+        raise ValueError("Seasonal trade requires datetime snapshots.")
+
+    if snapshots.year.nunique() != 1:
+        raise ValueError("Seasonal trade requires a single snapshot year.")
+
+    months = pd.date_range(
+        f"{snapshots.year[0]}-01-01",
+        periods=12,
+        freq="MS",
+    )
+
+    hours = pd.Series(
+        months.days_in_month * 24,
+        index=months.month,
+    )
+
+    profiles = {}
+
+    for direction in ("imports", "exports"):
+        values = pd.Series(
+            monthly_trade_profile[direction],
+            index=months.month,
+            dtype=float,
+        )
+
+        if not (
+            values.ge(0).all() and values.lt(float("inf")).all() and values.sum() > 0
+        ):
+            raise ValueError(f"Invalid monthly {direction} profile.")
+
+        monthly_power = values / values.sum() * 1000 / hours
+
+        profiles[direction] = pd.Series(
+            snapshots.month.map(monthly_power),
+            index=snapshots,
+        )
+
+    return profiles
+
+
+def add_trade_components(
+    n,
+    power_pool_countries,
+    hours_per_year=8760,
+    monthly_trade_profile=None,
+):
+    """Add trade components with annual or seasonal profiles."""
+    profiles = (
+        build_monthly_trade_profiles(n.snapshots, monthly_trade_profile)
+        if monthly_trade_profile is not None
+        else None
+    )
+
     for _, row in power_pool_countries.iterrows():
         country = row["country"]
         if country not in n.buses.index:
@@ -163,13 +217,28 @@ def add_trade_components(n, power_pool_countries, hours_per_year=8760):
         load_name = f"import_{country}"
         gen_name = f"export_{country}"
 
+        export_power = annual_gwh_to_average_mw(row["demand_gwh"], hours_per_year)
+        import_capacity = annual_gwh_to_average_mw(
+            row["generation_gwh"], hours_per_year
+        )
+        import_availability = 1.0
+
+        if profiles is not None:
+            export_power = profiles["exports"] * row["demand_gwh"]
+            import_power = profiles["imports"] * row["generation_gwh"]
+            import_capacity = import_power.max()
+
+            import_availability = (
+                import_power / import_capacity if import_capacity > 0 else 0.0
+            )
+
         if load_name not in n.loads.index:
             n.add(
                 "Load",
                 load_name,
                 bus=country,
                 carrier="import",
-                p_set=annual_gwh_to_average_mw(row["demand_gwh"], hours_per_year),
+                p_set=export_power,
             )
 
         if gen_name not in n.generators.index:
@@ -178,9 +247,11 @@ def add_trade_components(n, power_pool_countries, hours_per_year=8760):
                 gen_name,
                 bus=country,
                 carrier="export",
-                p_nom=annual_gwh_to_average_mw(row["generation_gwh"], hours_per_year),
+                p_nom=import_capacity,
+                p_max_pu=import_availability,
                 marginal_cost=row["marginal_cost"],
             )
+
     return n
 
 
@@ -193,6 +264,7 @@ def add_interconnectors(
     hours_per_year=8760,
     direct_only=False,
     capacity_overrides_mw=None,
+    monthly_trade_profile=None,
 ):
     """Add foreign buses, interconnectors, and trade components to the network.
 
@@ -290,7 +362,12 @@ def add_interconnectors(
 
     n = add_foreign_buses(n, power_pool_countries)
     n = add_cross_border_links(n, power_pool_links, substation_dict, distance_crs)
-    n = add_trade_components(n, power_pool_countries, hours_per_year)
+    n = add_trade_components(
+        n,
+        power_pool_countries,
+        hours_per_year,
+        monthly_trade_profile=monthly_trade_profile,
+    )
 
     return n
 

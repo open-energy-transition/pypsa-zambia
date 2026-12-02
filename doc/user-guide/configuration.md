@@ -893,6 +893,15 @@ pending verification.
 
 The default configuration preserves the existing SAPP topology.
 
+Enable `seasonal_trade` to distribute annual import availability and export
+demand according to monthly energy shares in `monthly_trade_profiles`.
+Profiles are selected by snapshot year and normalized separately for imports
+and exports. Missing yearly profiles raise an error.
+
+Monthly energy is converted to average power using calendar month lengths.
+Imports remain dispatchable. Gross physical cross-border flows are not
+enforced by this option.
+
 ## Biomass Potential
 
 PyPSA-Zambia can model biomass as an extendable generation carrier with

@@ -458,6 +458,19 @@ if __name__ == "__main__":
             year=snapshot_year,
         )
 
+        trade_config = snakemake.config["validation"]["interconnectors"]
+        monthly_trade_profile = None
+
+        if trade_config.get("seasonal_trade", False):
+            monthly_trade_profile = trade_config.get("monthly_trade_profiles", {}).get(
+                snapshot_year
+            )
+
+            if monthly_trade_profile is None:
+                raise ValueError(
+                    f"No monthly trade profile available for {snapshot_year}."
+                )
+
         n = add_interconnectors(
             n,
             power_pool_countries,
@@ -470,6 +483,7 @@ if __name__ == "__main__":
             capacity_overrides_mw=snakemake.config["validation"]["interconnectors"]
             .get("direct_capacity_overrides_mw", {})
             .get(snapshot_year, {}),
+            monthly_trade_profile=monthly_trade_profile,
         )
     else:
         logger.info(
