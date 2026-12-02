@@ -210,7 +210,9 @@ validation:
     # Allocate national trade volumes across direct links by capacity.
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
-    # Zambia IRP 2023, Table 6.4, page 60.
+    # Source: Zambia Integrated Resource Plan 2023, Table 6.4, page 60.
+    # https://www.moe.gov.zm/wp-content/uploads/2023/12/IRP-Summary-Report_2023.12.05_Final.pdf#page=62
+    # Existing interconnector capacities as of June 2023.
     # Applied only in direct interconnector mode.
     direct_capacity_overrides_mw:
       2023:
