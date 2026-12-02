@@ -210,6 +210,8 @@ validation:
     # Allocate national trade volumes across direct links by capacity.
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
+    # Use data/sapp_links_reviewed.csv for the reviewed regional topology.
+    links_file: data/sapp_links.csv
     seasonal_trade: false
     # Source: UN Energy Statistics Yearbook 2023, Table 34, page 485.
     # https://unstats.un.org/unsd/energystats/pubs/yearbook/2023/t34.pdf#page=6

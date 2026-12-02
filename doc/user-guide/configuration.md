@@ -936,8 +936,57 @@ was compared against Zambia IRP 2023, Table 6.4.
 | Aries-Kokerboom, Aggeneis-Harib, Caprivi | Excluded in direct mode, avoiding the incorrect representation of Caprivi as a cross-border link. |
 | Matambo-Phombeya, ANNA | Outside the 2023 direct Zambia topology. |
 
-The legacy regional dataset is retained for backward compatibility.
-The direct topology does not depend on its foreign-foreign connections.
+#### Reviewed regional interconnector dataset
+
+The original Zenodo dataset remains the default for backward
+compatibility. The reviewed regional topology can be selected using:
+
+```yaml
+validation:
+  interconnectors:
+    links_file: data/sapp_links_reviewed.csv
+```
+
+The reviewed dataset corrects country pairs, voltages and capacities,
+removes the incorrectly represented Caprivi HVDC connection and
+includes additional documented regional interconnectors.
+
+Capacity sources are recorded in the `capacity_basis` column:
+
+- `IRP_2023`: Zambia Integrated Resource Plan 2023, Table 6.4.
+- `SAPP_thermal`: [SAPP Transfer Limits](https://www.sapp.co.zw/transfer-limits).
+- `Eskom_nominal`: [Apollo-Cahora Bassa nominal capacity](https://www.eskom.co.za/heritage/the-rationale-behind-the-apollo-cahora-bassa-scheme/).
+- `legacy_unverified`: retained assumption for Kazungula.
+
+Thermal limits are used as capacity proxies, not as verified
+simultaneous operational transfer limits for 2023.
+
+Potentially duplicated or geographically ambiguous connections
+are excluded pending further verification. Planned projects and
+countries outside the existing trade dataset are not added.
+
+For Cahora Bassa, the nominal capacity of 1920 MW is retained
+instead of the SAPP applicable transfer limit of 700 MW.
+The four direct Zambian connections remain consistent with the
+validated S5 configuration. Additional direct connections require
+separate historical verification.
+
+The reviewed topology remains a simplified country-level
+representation rather than a complete SAPP transmission model.
+
+#### Representativeness of seasonal trade profiles
+
+The ERB Energy Sector Report 2023 reports 7.27 GWh traded by
+GreenCo on the SAPP market, compared with approximately 3955 GWh
+of combined regional imports and exports by ZESCO.
+This supports using ZESCO's seasonal profiles as a proxy, although
+the statistics do not establish complete national coverage.
+
+The [ERB Cost of Service Study 2021](https://www.erb.org.zm/wp-content/uploads/files/CoSS/Cost-of-Service-Study-Task-4-Long-Term-Transmission-Expansion-Plan.pdf#page=98)
+identifies Kazungula-Kasane as a 12 km, 66 kV radial connection
+subject to thermal limitations, but does not quantify its
+transfer capacity. The original 70 MW assumption
+is therefore retained.
 
 #### Operational transfer limits
 
