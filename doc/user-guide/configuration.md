@@ -939,6 +939,27 @@ was compared against Zambia IRP 2023, Table 6.4.
 The legacy regional dataset is retained for backward compatibility.
 The direct topology does not depend on its foreign-foreign connections.
 
+#### Operational transfer limits
+
+The [SAPP Transfer Limits](https://www.sapp.co.zw/transfer-limits)
+database distinguishes thermal, voltage, stability and applicable
+transfer limits.
+
+| Interconnector | IRP 2023 capacity (MW) | SAPP applicable transfer limit (MW) |
+| --- | ---: | ---: |
+| Kariba North–Kariba South | 1400 | 428 |
+| Sesheke–Zambezi | 230 | 180 |
+
+Operational transfer limits may be more representative of actual
+transfer capabilities than installed interconnector capacities.
+However, the reference year and applicability of the published
+SAPP limits to the 2023 historical validation could not be established.
+
+The IRP capacities are therefore retained for the historical
+validation. Incorporating historically consistent operational
+transfer limits remains a potential improvement for future
+dispatch validation.
+
 ## Biomass Potential
 
 PyPSA-Zambia can model biomass as an extendable generation carrier with
