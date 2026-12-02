@@ -265,6 +265,7 @@ def add_interconnectors(
     direct_only=False,
     capacity_overrides_mw=None,
     monthly_trade_profile=None,
+    trade_overrides_gwh=None,
 ):
     """Add foreign buses, interconnectors, and trade components to the network.
 
@@ -313,6 +314,18 @@ def add_interconnectors(
         total_imports = power_pool_countries["generation_gwh"].sum()
         total_exports = power_pool_countries["demand_gwh"].sum()
 
+        original_imports = total_imports
+
+        if trade_overrides_gwh is not None:
+            total_imports = float(trade_overrides_gwh["imports"])
+            total_exports = float(trade_overrides_gwh["exports"])
+
+            if not all(
+                np.isfinite(value) and value >= 0
+                for value in (total_imports, total_exports)
+            ):
+                raise ValueError("Invalid annual trade volume overrides.")
+
         if total_exports * 1000 / hours_per_year > total_capacity:
             raise ValueError("National export demand exceeds direct transfer capacity.")
 
@@ -326,8 +339,8 @@ def add_interconnectors(
                 power_pool_countries["generation_gwh"]
                 * power_pool_countries["marginal_cost"]
             ).sum()
-            / total_imports
-            if total_imports > 0
+            / original_imports
+            if original_imports > 0
             else 0.0
         )
 

@@ -911,6 +911,12 @@ The two DRC connections are represented as one aggregated 460 MW link.
 Planned interconnectors are excluded from the historical topology.
 The existing 70 MW assumption for Kazungula remains unverified.
 
+Annual national trade volumes can be updated by year using
+`direct_trade_overrides_gwh` in direct mode. For 2023, the UN Energy
+Statistics Yearbook reports 294 GWh of imports and 3661 GWh of exports.
+These volumes replace the original annual inputs while retaining
+the existing import marginal costs.
+
 #### SAPP data cross-check for 2023
 
 The [interconnector review in #432](https://github.com/open-energy-transition/pypsa-zambia/issues/432#issuecomment-7037966435)

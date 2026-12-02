@@ -211,6 +211,13 @@ validation:
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
     seasonal_trade: false
+    # Source: UN Energy Statistics Yearbook 2023, Table 34, page 485.
+    # https://unstats.un.org/unsd/energystats/pubs/yearbook/2023/t34.pdf#page=6
+    # Annual national trade volumes (GWh), applied in direct mode only.
+    direct_trade_overrides_gwh:
+      2023:
+        imports: 294
+        exports: 3661
     # Source: ERB Energy Sector Report 2023, Figure 3-4, page 16.
     # https://www.erb.org.zm/wp-content/uploads/files/esr2023.pdf#page=34
     # Monthly ZESCO trade volumes (GWh), January to December.
