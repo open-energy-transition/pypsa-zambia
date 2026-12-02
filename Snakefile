@@ -1349,6 +1349,7 @@ rule prepare_network:
         s_max_pu=config["lines"]["s_max_pu"],
         electricity=config["electricity"],
         co2=config["co2"],
+        interconnectors=config["validation"]["interconnectors"],
     input:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
         **branch(

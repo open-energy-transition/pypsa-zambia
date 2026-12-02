@@ -902,6 +902,18 @@ Monthly energy is converted to average power using calendar month lengths.
 Imports remain dispatchable. Gross physical cross-border flows are not
 enforced by this option.
 
+The 2023 monthly profiles represent ZESCO trade and are used as
+seasonal proxies for aggregate national trade. Annual volumes are
+preserved for complete calendar-year simulations.
+
+The 2023 capacity overrides follow IRP Table 6.4.
+The two DRC connections are represented as one aggregated 460 MW link.
+Planned interconnectors are excluded from the historical topology.
+The existing 70 MW assumption for Kazungula remains unverified.
+
+Corrections to foreign-foreign connections identified in #432 remain
+outside the scope of the direct interconnector representation.
+
 ## Biomass Potential
 
 PyPSA-Zambia can model biomass as an extendable generation carrier with

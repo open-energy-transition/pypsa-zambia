@@ -12,7 +12,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
-* Add optional filtering of interconnectors to retain only direct connections with Zambia, while preserving aggregate national trade volumes ([#432](https://github.com/open-energy-transition/pypsa-zambia/issues/432)).
+* Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
 
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).
 
