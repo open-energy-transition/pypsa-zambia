@@ -869,7 +869,145 @@ validation:
   interconnectors:
     enable: true
     download_data: true
+    direct_only: false
 ```
+
+Set `direct_only: true` to retain only physical interconnections between
+Zambia and neighbouring countries.
+
+National import availability and export demand are preserved and
+allocated across direct interconnectors proportionally to their transfer
+capacities. The import marginal cost is weighted by the original import
+volumes.
+
+This approach approximates aggregate national net trade rather than
+observed bilateral physical flows. Imports remain dispatchable and may
+offset export demand at foreign buses. Consequently, gross physical
+imports and exports are not guaranteed to match the reported volumes.
+
+Year-specific capacity overrides can be defined through
+`direct_capacity_overrides_mw`. The 2023 values are based on the
+[Zambia Integrated Resource Plan](https://www.moe.gov.zm/wp-content/uploads/2023/12/IRP-Summary-Report_2023.12.05_Final.pdf),
+Table 6.4, page 60. The existing Kazungula capacity assumption is retained
+pending verification.
+
+The default configuration preserves the existing SAPP topology.
+
+Enable `seasonal_trade` to distribute annual import availability and export
+demand according to monthly energy shares in `monthly_trade_profiles`.
+Profiles are selected by snapshot year and normalized separately for imports
+and exports. Missing yearly profiles raise an error.
+
+Monthly energy is converted to average power using calendar month lengths.
+Imports remain dispatchable. Gross physical cross-border flows are not
+enforced by this option.
+
+The 2023 monthly profiles represent ZESCO trade and are used as
+seasonal proxies for aggregate national trade. Annual volumes are
+preserved for complete calendar-year simulations.
+
+The 2023 capacity overrides follow IRP Table 6.4.
+The two DRC connections are represented as one aggregated 460 MW link.
+Planned interconnectors are excluded from the historical topology.
+The existing 70 MW assumption for Kazungula remains unverified.
+
+Annual national trade volumes can be updated by year using
+`direct_trade_overrides_gwh` in direct mode. For 2023, the UN Energy
+Statistics Yearbook reports 294 GWh of imports and 3661 GWh of exports.
+These volumes replace the original annual inputs while retaining
+the existing import marginal costs.
+
+#### SAPP data cross-check for 2023
+
+The [interconnector review in #432](https://github.com/open-energy-transition/pypsa-zambia/issues/432#issuecomment-7037966435)
+was compared against Zambia IRP 2023, Table 6.4.
+
+| Interconnector | Decision |
+| --- | --- |
+| Kariba North-South | Retain aggregated capacity of 1400 MW, confirmed by IRP. |
+| CEC-Copperbelt | Replace 600 MW with 460 MW, aggregating Luano-Karavia and Michelo-Karavia. |
+| Sesheke-Zambezi | Retain the IRP naming and update capacity from 300 to 230 MW. |
+| Victoria Falls-Hwange | Not independently confirmed as operational. IRP lists Livingstone-Hwange as planned. |
+| Kazungula | Retain the original 70 MW assumption pending capacity verification. |
+| ZiZaBoNa and TAZA | Exclude planned connections from the 2023 topology. |
+| Matimba-Phokoje, Phokoje-Insukamini, Francistown-Marvel, Nzhelele-Triangle | Excluded in direct mode. |
+| Songo-Bindura, Cahora Bassa, Arnot-Maputo, Komatipoort-Ressano Garcia | Excluded in direct mode. |
+| Camden-Edwaleni, Edwaleni-Maputo, Eskom-LEC | Excluded in direct mode. |
+| Aries-Kokerboom, Aggeneis-Harib, Caprivi | Excluded in direct mode, avoiding the incorrect representation of Caprivi as a cross-border link. |
+| Matambo-Phombeya, ANNA | Outside the 2023 direct Zambia topology. |
+
+#### Reviewed regional interconnector dataset
+
+The original Zenodo dataset remains the default for backward
+compatibility. The reviewed regional topology can be selected using:
+
+```yaml
+validation:
+  interconnectors:
+    links_file: data/sapp_links_reviewed.csv
+```
+
+The reviewed dataset corrects country pairs, voltages and capacities,
+removes the incorrectly represented Caprivi HVDC connection and
+includes additional documented regional interconnectors.
+
+Capacity sources are recorded in the `capacity_basis` column:
+
+- `IRP_2023`: Zambia Integrated Resource Plan 2023, Table 6.4.
+- `SAPP_thermal`: [SAPP Transfer Limits](https://www.sapp.co.zw/transfer-limits).
+- `Eskom_nominal`: [Apollo-Cahora Bassa nominal capacity](https://www.eskom.co.za/heritage/the-rationale-behind-the-apollo-cahora-bassa-scheme/).
+- `legacy_unverified`: retained assumption for Kazungula.
+
+Thermal limits are used as capacity proxies, not as verified
+simultaneous operational transfer limits for 2023.
+
+Potentially duplicated or geographically ambiguous connections
+are excluded pending further verification. Planned projects and
+countries outside the existing trade dataset are not added.
+
+For Cahora Bassa, the nominal capacity of 1920 MW is retained
+instead of the SAPP applicable transfer limit of 700 MW.
+The four direct Zambian connections remain consistent with the
+validated S5 configuration. Additional direct connections require
+separate historical verification.
+
+The reviewed topology remains a simplified country-level
+representation rather than a complete SAPP transmission model.
+
+#### Representativeness of seasonal trade profiles
+
+The ERB Energy Sector Report 2023 reports 7.27 GWh traded by
+GreenCo on the SAPP market, compared with approximately 3955 GWh
+of combined regional imports and exports by ZESCO.
+This supports using ZESCO's seasonal profiles as a proxy, although
+the statistics do not establish complete national coverage.
+
+The [ERB Cost of Service Study 2021](https://www.erb.org.zm/wp-content/uploads/files/CoSS/Cost-of-Service-Study-Task-4-Long-Term-Transmission-Expansion-Plan.pdf#page=98)
+identifies Kazungula-Kasane as a 12 km, 66 kV radial connection
+subject to thermal limitations, but does not quantify its
+transfer capacity. The original 70 MW assumption
+is therefore retained.
+
+#### Operational transfer limits
+
+The [SAPP Transfer Limits](https://www.sapp.co.zw/transfer-limits)
+database distinguishes thermal, voltage, stability and applicable
+transfer limits.
+
+| Interconnector | IRP 2023 capacity (MW) | SAPP applicable transfer limit (MW) |
+| --- | ---: | ---: |
+| Kariba North–Kariba South | 1400 | 428 |
+| Sesheke–Zambezi | 230 | 180 |
+
+Operational transfer limits may be more representative of actual
+transfer capabilities than installed interconnector capacities.
+However, the reference year and applicability of the published
+SAPP limits to the 2023 historical validation could not be established.
+
+The IRP capacities are therefore retained for the historical
+validation. Incorporating historically consistent operational
+transfer limits remains a potential improvement for future
+dispatch validation.
 
 ## Biomass Potential
 

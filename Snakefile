@@ -1349,6 +1349,7 @@ rule prepare_network:
         s_max_pu=config["lines"]["s_max_pu"],
         electricity=config["electricity"],
         co2=config["co2"],
+        interconnectors=config["validation"]["interconnectors"],
     input:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
         **branch(
@@ -1357,7 +1358,9 @@ rule prepare_network:
         ),
         tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
         power_pool_countries="data/sapp_countries.csv",
-        power_pool_links="data/sapp_links.csv",
+        power_pool_links=config["validation"]["interconnectors"].get(
+            "links_file", "data/sapp_links.csv"
+        ),
         substations="data/zm_substations.csv",
     output:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc",
