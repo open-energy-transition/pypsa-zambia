@@ -854,68 +854,85 @@ load_options:
   scale: 2.64   # IRP 2030 demand (41,925 GWh) / DemandCast base (15,909 GWh)
 ```
 
-## SAPP Interconnectors
+## External electricity trade and interconnectors
 
-Zambia is a member of the Southern African Power Pool (SAPP) and imports and
-exports power to neighbouring countries. The model represents cross-border links
-explicitly using data in `data/sapp_countries.csv`, `data/sapp_links.csv`, and
-`data/zm_substations.csv`.
+The model represents cross-border electricity exchanges using explicit interconnectors and external trade components. The implementation is country-independent and currently supports single-country networks.
 
-Interconnectors are added to the network in `scripts/prepare_network.py` via
-`add_interconnectors()` in `scripts/utility_custom_features.py`, controlled by:
+### Configuration
+
+Interconnectors are added in `scripts/prepare_network.py` through `add_interconnectors()` in `scripts/utility_custom_features.py`.
 
 ```yaml
 validation:
   interconnectors:
     enable: true
-    download_data: true
     direct_only: false
+    countries_file: path/to/regional_countries.csv
+    links_file: path/to/interconnectors.csv
+    substations_file: path/to/substations.csv
+    seasonal_trade: false
+    annual_trade_file: null
+    monthly_trade_profiles: null
+    capacity_overrides_file: null
 ```
 
-Set `direct_only: true` to retain only physical interconnections between
-Zambia and neighbouring countries.
+### Modelling methodology
 
-National import availability and export demand are preserved and
-allocated across direct interconnectors proportionally to their transfer
-capacities. The import marginal cost is weighted by the original import
-volumes.
+With `direct_only: false`, the regional interconnector topology is retained. With `direct_only: true`, only connections crossing the borders of the modelled country are retained.
 
-This approach approximates aggregate national net trade rather than
-observed bilateral physical flows. Imports remain dispatchable and may
-offset export demand at foreign buses. Consequently, gross physical
-imports and exports are not guaranteed to match the reported volumes.
+In direct mode, national import availability and export demand are allocated across neighbouring countries proportionally to their aggregate interconnector capacities. Import marginal costs are calculated as a weighted average using the original import volumes.
 
-Year-specific capacity overrides can be defined through
-`direct_capacity_overrides_mw`. The 2023 values are based on the
-[Zambia Integrated Resource Plan](https://www.moe.gov.zm/wp-content/uploads/2023/12/IRP-Summary-Report_2023.12.05_Final.pdf),
-Table 6.4, page 60. The existing Kazungula capacity assumption is retained
-pending verification.
+Optional annual trade and transfer capacity overrides are selected by country and snapshot year. If no matching override is available, the original dataset values are retained.
 
-The default configuration preserves the existing SAPP topology.
+With `seasonal_trade: true`, annual import availability and export demand are distributed according to monthly energy shares. Import and export profiles are normalized separately. Monthly energy is converted to average power using calendar month lengths.
 
-Enable `seasonal_trade` to distribute annual import availability and export
-demand according to monthly energy shares in `monthly_trade_profiles`.
-Profiles are selected by snapshot year and normalized separately for imports
-and exports. Missing yearly profiles raise an error.
+### Input dataset formats
 
-Monthly energy is converted to average power using calendar month lengths.
-Imports remain dispatchable. Gross physical cross-border flows are not
-enforced by this option.
+| Configuration option | Required CSV columns |
+| --- | --- |
+| `countries_file` | country, lat, lon, generation_gwh, demand_gwh, marginal_cost |
+| `links_file` | from_country, to_country, name, capacity_mw |
+| `substations_file` | name, lat, lon |
+| `annual_trade_file` | country, year, imports_gwh, exports_gwh |
+| `monthly_trade_profiles` | country, year, month, imports_gwh, exports_gwh |
+| `capacity_overrides_file` | country, year, name, capacity_mw |
 
-The 2023 monthly profiles represent ZESCO trade and are used as
-seasonal proxies for aggregate national trade. Annual volumes are
-preserved for complete calendar-year simulations.
+Country identifiers use ISO alpha-2 codes. The modelled country is inferred from the domestic network buses.
 
-The 2023 capacity overrides follow IRP Table 6.4.
-The two DRC connections are represented as one aggregated 460 MW link.
-Planned interconnectors are excluded from the historical topology.
-The existing 70 MW assumption for Kazungula remains unverified.
+The regional country dataset may additionally contain a year column. Monthly profiles require twelve unique monthly records for the selected country and year.
 
-Annual national trade volumes can be updated by year using
-`direct_trade_overrides_gwh` in direct mode. For 2023, the UN Energy
-Statistics Yearbook reports 294 GWh of imports and 3661 GWh of exports.
-These volumes replace the original annual inputs while retaining
-the existing import marginal costs.
+Annual trade and capacity overrides are optional and applied only in direct mode. Alternative topology and capacity assumptions can be represented through separate CSV files.
+
+Dataset provenance is recorded in the [data inventory](../data_inventory.csv).
+
+### Limitations
+
+- Capacity-based allocation approximates national trade rather than observed bilateral physical flows.
+- Imports remain dispatchable and may offset export demand at foreign buses. Gross physical exchanges are therefore not independently enforced.
+- Multi-country external trade allocation is not yet supported.
+- Seasonal profiles preserve annual energy volumes for complete, consistently weighted calendar-year simulations.
+
+### Zambia case study
+
+Zambia participates in the Southern African Power Pool (SAPP). The historical dispatch validation uses the following input datasets:
+
+```yaml
+validation:
+  interconnectors:
+    enable: true
+    direct_only: true
+    countries_file: data/sapp_countries.csv
+    links_file: data/sapp_links.csv
+    substations_file: data/zm_substations.csv
+    seasonal_trade: true
+    annual_trade_file: data/zm_trade_annual.csv
+    monthly_trade_profiles: data/zm_trade_monthly.csv
+    capacity_overrides_file: data/zm_interconnector_capacity_overrides.csv
+```
+
+The annual trade volumes are derived from the UN Energy Statistics Yearbook 2023. Monthly profiles are based on ZESCO statistics published by the Energy Regulation Board. Historical transfer capacities are derived from the Zambia Integrated Resource Plan 2023, Table 6.4.
+
+The following sections document the selection of these inputs and the assumptions specific to the Zambia case study.
 
 #### SAPP data cross-check for 2023
 

@@ -211,31 +211,13 @@ validation:
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
     # Use data/sapp_links_reviewed.csv for the reviewed regional topology.
+    countries_file: data/sapp_countries.csv
     links_file: data/sapp_links.csv
+    substations_file: data/zm_substations.csv
     seasonal_trade: false
-    # Source: UN Energy Statistics Yearbook 2023, Table 34, page 485.
-    # https://unstats.un.org/unsd/energystats/pubs/yearbook/2023/t34.pdf#page=6
-    # Annual national trade volumes (GWh), applied in direct mode only.
-    direct_trade_overrides_gwh:
-      2023:
-        imports: 294
-        exports: 3661
-    # Source: ERB Energy Sector Report 2023, Figure 3-4, page 16.
-    # https://www.erb.org.zm/wp-content/uploads/files/esr2023.pdf#page=34
-    # Monthly ZESCO trade volumes (GWh), January to December.
-    monthly_trade_profiles:
-      2023:
-        imports: [27.9, 5.7, 1.1, 1.4, 4.2, 11.0, 9.9, 65.0, 94.2, 24.3, 20.4, 28.6]
-        exports: [310.4, 278.3, 297.5, 301.4, 297.2, 303.6, 325.1, 304.2, 294.3, 317.3, 321.3, 310.6]
-    # Source: Zambia Integrated Resource Plan 2023, Table 6.4, page 60.
-    # https://www.moe.gov.zm/wp-content/uploads/2023/12/IRP-Summary-Report_2023.12.05_Final.pdf#page=62
-    # Existing interconnector capacities as of June 2023.
-    # Applied only in direct interconnector mode.
-    direct_capacity_overrides_mw:
-      2023:
-        Kariba-330kV: 1400
-        CEC-Copperbelt-220kV: 460
-        Sesheke-220kV: 230
+    annual_trade_file: data/zm_trade_annual.csv
+    monthly_trade_profiles: data/zm_trade_monthly.csv
+    capacity_overrides_file: data/zm_interconnector_capacity_overrides.csv
   custom_powerplants:
     enable: true
     download_data: true

@@ -97,9 +97,94 @@ def load_interconnector_data(countries_path, links_path, substations_path, year=
     )
 
 
-def find_nearest_bus(n, lat, lon, distance_crs="EPSG:20935"):
-    """Return the nearest Zambian bus to a given latitude and longitude."""
-    buses = n.buses[n.buses["country"] == "ZM"].copy()
+def load_trade_dataset(path, country, year, required_columns):
+    """Select country-specific and year-specific trade data from a CSV."""
+    data = read_csv_nafix(path)
+
+    required = {"country", "year", *required_columns}
+    missing = required.difference(data.columns)
+
+    if missing:
+        raise ValueError(f"Missing columns in {path}: {sorted(missing)}")
+
+    return data.loc[
+        data["country"].eq(country)
+        & pd.to_numeric(data["year"], errors="raise").eq(year)
+    ].copy()
+
+
+def load_trade_overrides(
+    country,
+    year,
+    annual_file=None,
+    monthly_file=None,
+    capacity_file=None,
+):
+    """Load optional annual volumes, monthly profiles and capacity overrides."""
+    annual = None
+    monthly = None
+    capacities = {}
+
+    if annual_file:
+        data = load_trade_dataset(
+            annual_file, country, year, ["imports_gwh", "exports_gwh"]
+        )
+
+        if len(data) > 1:
+            raise ValueError("Duplicate annual trade records.")
+
+        if not data.empty:
+            annual = {
+                direction: float(data.iloc[0][f"{direction}_gwh"])
+                for direction in ("imports", "exports")
+            }
+
+    if monthly_file:
+        data = load_trade_dataset(
+            monthly_file,
+            country,
+            year,
+            ["month", "imports_gwh", "exports_gwh"],
+        )
+
+        data["month"] = pd.to_numeric(data["month"], errors="raise")
+        data = data.sort_values("month")
+
+        if data["month"].tolist() != list(range(1, 13)):
+            raise ValueError(
+                f"Expected twelve unique monthly trade records for {country}, {year}."
+            )
+
+        monthly = {
+            direction: data[f"{direction}_gwh"].astype(float).tolist()
+            for direction in ("imports", "exports")
+        }
+
+    if capacity_file:
+        data = load_trade_dataset(capacity_file, country, year, ["name", "capacity_mw"])
+
+        if data["name"].duplicated().any():
+            raise ValueError("Duplicate interconnector capacity records.")
+
+        capacities = data.set_index("name")["capacity_mw"].astype(float).to_dict()
+
+    return annual, monthly, capacities
+
+
+def get_modelled_country(n):
+    """Identify the country represented by a national network."""
+    countries = n.buses.country.dropna()
+    countries = countries[countries.ne("")].unique()
+
+    if len(countries) != 1:
+        raise ValueError("External trade requires a single modelled country.")
+
+    return countries[0]
+
+
+def find_nearest_bus(n, lat, lon, distance_crs, country):
+    """Return the nearest domestic bus to a given latitude and longitude."""
+    buses = n.buses[n.buses["country"] == country].copy()
     buses = gpd.GeoDataFrame(
         buses,
         geometry=gpd.points_from_xy(buses["x"], buses["y"]),
@@ -124,18 +209,18 @@ def add_foreign_buses(n, power_pool_countries):
     return n
 
 
-def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs):
+def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs, country):
     """Add cross-border links to the network."""
     for _, row in power_pool_links.iterrows():
         name = row["name"]
-        if row["from_country"] == "ZM":
+        if row["from_country"] == country:
             lat, lon = substation_dict[name]
-            bus0 = find_nearest_bus(n, lat, lon, distance_crs)
+            bus0 = find_nearest_bus(n, lat, lon, distance_crs, country)
         else:
             bus0 = row["from_country"]
-        if row["to_country"] == "ZM":
+        if row["to_country"] == country:
             lat, lon = substation_dict[name]
-            bus1 = find_nearest_bus(n, lat, lon, distance_crs)
+            bus1 = find_nearest_bus(n, lat, lon, distance_crs, country)
         else:
             bus1 = row["to_country"]
 
@@ -270,15 +355,17 @@ def add_interconnectors(
     """Add foreign buses, interconnectors, and trade components to the network.
 
     If direct_only is enabled, retain only direct connections between
-    Zambia and neighbouring countries.
+    the modelled country and neighbouring countries.
     """
+    country = get_modelled_country(n)
+
     if direct_only:
-        mask = power_pool_links["from_country"].eq("ZM") ^ power_pool_links[
+        mask = power_pool_links["from_country"].eq(country) ^ power_pool_links[
             "to_country"
-        ].eq("ZM")
+        ].eq(country)
 
         logger.info(
-            "Excluding %d links outside Zambia's borders.",
+            "Excluding %d links outside the modelled country's borders.",
             (~mask).sum(),
         )
 
@@ -301,7 +388,7 @@ def add_interconnectors(
             )
 
         neighbours = power_pool_links["to_country"].where(
-            power_pool_links["from_country"].eq("ZM"),
+            power_pool_links["from_country"].eq(country),
             power_pool_links["from_country"],
         )
 
@@ -374,7 +461,9 @@ def add_interconnectors(
     }
 
     n = add_foreign_buses(n, power_pool_countries)
-    n = add_cross_border_links(n, power_pool_links, substation_dict, distance_crs)
+    n = add_cross_border_links(
+        n, power_pool_links, substation_dict, distance_crs, country
+    )
     n = add_trade_components(
         n,
         power_pool_countries,

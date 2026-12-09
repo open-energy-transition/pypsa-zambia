@@ -1342,6 +1342,22 @@ if config["co2"]["automatic_emission"]["enable"]:
             "scripts/build_co2_emissions.py"
 
 
+INTERCONNECTOR_CONFIG = config["validation"]["interconnectors"]
+
+
+def interconnector_input(key, enabled=True, required=False):
+    """Return configured interconnector inputs only when needed."""
+    if not INTERCONNECTOR_CONFIG.get("enable", False) or not enabled:
+        return []
+
+    path = INTERCONNECTOR_CONFIG.get(key)
+
+    if required and not path:
+        raise ValueError(f"Missing interconnector configuration: {key}")
+
+    return path or []
+
+
 rule prepare_network:
     params:
         links=config["links"],
@@ -1357,11 +1373,28 @@ rule prepare_network:
             {"emissions": "resources/" + RDIR + "co2_emissions_elec_and_heat.csv"},
         ),
         tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
-        power_pool_countries="data/sapp_countries.csv",
-        power_pool_links=config["validation"]["interconnectors"].get(
-            "links_file", "data/sapp_links.csv"
+        power_pool_countries=lambda wildcards: interconnector_input(
+            "countries_file", required=True
         ),
-        substations="data/zm_substations.csv",
+        power_pool_links=lambda wildcards: interconnector_input(
+            "links_file", required=True
+        ),
+        substations=lambda wildcards: interconnector_input(
+            "substations_file", required=True
+        ),
+        annual_trade=lambda wildcards: interconnector_input(
+            "annual_trade_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
+        monthly_trade=lambda wildcards: interconnector_input(
+            "monthly_trade_profiles",
+            enabled=INTERCONNECTOR_CONFIG.get("seasonal_trade", False),
+            required=True,
+        ),
+        capacity_overrides=lambda wildcards: interconnector_input(
+            "capacity_overrides_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
     output:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc",
     log:
