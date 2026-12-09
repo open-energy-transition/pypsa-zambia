@@ -82,6 +82,14 @@ Everything is now ready to be pushed. To be on a safe side, check first where th
 git push --set-upstream origin upstream_local_branch
 ```
 
+!!! note
+To facilitate maintainance, code-quality issues inherited from PyPSA-Earth upstream should ideally be addressed directly there, rather than introducing project-specific fixes. That helps to avoid unnecessary divergence and recurring conflicts in subsequent merges.
+
+The follofing strategy can be recommended if you experience failing CI testing after the merge:
+- identify whether failing checks originate from upstream or from Zambia-specific changes
+- address upstream issues at their source whenever possible
+- keep local fixes limited to Zambia-specific problems or temporary workarounds when necessary.
+
 ## Linter
 Use the following command to apply pre-commit changes locally:
 ```
