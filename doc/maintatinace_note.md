@@ -62,7 +62,7 @@ $ git push origin -u new_upstream_merge  # Push the branch to PyPSA-Zambia remot
 Follows up OET soft-fork guide. A detailed original soft-fork maintenance methodology is available in [this document](https://docs.google.com/document/d/1q5Ro2yVpK5lBG2JTIuVAWm5UjnC1-6Tb_SOEVAyruVI/edit?usp=sharing). To use it in this project, we have added a few modifications which are highlighted below.
 
 !!! note
-The original line (`git push --set-upstream origin upstream`) is a bit risky as it can lead to pushing into upstream and could be modified into
+The original line in the guide (`git push --set-upstream origin upstream`) is a bit risky as it implies `upstream` as a name of a branch and can easilty lead to pushing into the upstream repo. The propored workflow revises that. 
 
 First, the upstream changes must be fetched and placed into a dedicated local branch `upstream_local_branch`. In contrast to the original soft-fork methodology, a name of this local branch allows for a clear distinction between `upstream` as a remote name and a name of a branch which is synchronized with the upstream.
 
