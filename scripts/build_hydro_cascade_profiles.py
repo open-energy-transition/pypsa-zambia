@@ -25,6 +25,7 @@ from atlite import hydro as hydrom
 from build_glofas_profile import (
     align_glofas_inflow_to_snapshots,
     extract_glofas_discharge,
+    resolve_glofas_locations,
 )
 from dask.distributed import Client
 from hydro_cascade import (
@@ -355,11 +356,32 @@ def discharge_to_hydraulic_inflow(
     )
 
 
+def warn_shared_glofas_cells(glofas, locations, topology):
+    """Report connected cascade plants assigned to the same GloFAS cell."""
+    lat_idx = glofas.indexes["latitude"].get_indexer(locations.lat, method="nearest")
+    lon_idx = glofas.indexes["longitude"].get_indexer(locations.lon, method="nearest")
+
+    cells = dict(zip(locations.index, zip(lat_idx, lon_idx)))
+
+    for edge in topology.itertuples(index=False):
+        upstream = str(edge.upstream).strip()
+        downstream = str(edge.downstream).strip()
+
+        if cells[upstream] == cells[downstream]:
+            logger.warning(
+                "Cascade plants %s and %s share the same GloFAS grid cell. "
+                "Local incremental discharge may not be resolved.",
+                upstream,
+                downstream,
+            )
+
+
 def build_glofas_cascade_hydraulic_inflow(
     glofas: xr.Dataset,
     hydro_powerplants: pd.DataFrame,
     topology_path,
     multiplier: float = 1.0,
+    grid_matching=None,
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
     topology = pd.read_csv(topology_path)
@@ -376,10 +398,9 @@ def build_glofas_cascade_hydraulic_inflow(
         "travel_time_hours"
     ].astype(float)
 
-    discharge = extract_glofas_discharge(
-        glofas,
-        cascade_powerplants,
-    )
+    locations = resolve_glofas_locations(glofas, cascade_powerplants, grid_matching)
+    warn_shared_glofas_cells(glofas, locations, topology)
+    discharge = extract_glofas_discharge(glofas, locations)
 
     local_discharge = build_local_cascade_discharge(
         discharge,
@@ -425,6 +446,7 @@ def build_glofas_cascade_profile_file(
         hydro_powerplants=hydro_powerplants,
         topology_path=topology_path,
         multiplier=hydro_config.get("multiplier", 1.0),
+        grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)

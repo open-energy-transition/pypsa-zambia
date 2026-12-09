@@ -28,6 +28,7 @@ instead of using a usual atlite workflow based on ERA5
 
 """
 
+import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
@@ -38,11 +39,192 @@ DEFAULT_DAMHEIGHT_M = 5.0  # default reservoir water height
 # HYDRO_MULTIPLIER = 10 * (1e3 * 10.0) / 1e6
 
 
+def match_glofas_grid_cells(
+    glofas: xr.Dataset,
+    powerplants: pd.DataFrame,
+    upstream_area_km2: xr.DataArray,
+    catchment_areas_km2: pd.Series,
+    *,
+    search_radius_km: float = 15.0,
+    area_tolerance: float = 0.20,
+    on_unmatched: str = "nearest",
+) -> pd.DataFrame:
+    """Select nearby GloFAS cells with compatible upstream catchment areas."""
+    if not np.isfinite(search_radius_km) or search_radius_km <= 0:
+        raise ValueError("Search radius must be positive.")
+    if not 0 <= area_tolerance < 1:
+        raise ValueError("Area tolerance must be in [0, 1).")
+    if on_unmatched not in {"nearest", "raise"}:
+        raise ValueError("Unsupported unmatched-cell policy.")
+
+    lat = glofas.latitude.values
+    lon = glofas.longitude.values
+
+    # Require consistent grids rather than interpolating catchment areas.
+    area = (
+        upstream_area_km2.sel(
+            latitude=lat,
+            longitude=lon,
+            method="nearest",
+            tolerance=1e-6,
+        )
+        .transpose("latitude", "longitude")
+        .values
+    )
+
+    reference = pd.to_numeric(
+        catchment_areas_km2.reindex(powerplants.index),
+        errors="coerce",
+    )
+
+    selected = powerplants[["lat", "lon"]].astype(float).copy()
+    selected["status"] = "no_match"
+
+    for plant, row in powerplants.iterrows():
+        ref = reference.loc[plant]
+
+        if not np.isfinite(ref) or ref <= 0:
+            selected.loc[plant, "status"] = "missing_area"
+            continue
+
+        # Restrict the search to nearby latitude rows.
+        rows = np.flatnonzero(np.abs(lat - row.lat) <= search_radius_km / 111.0)
+
+        if not len(rows):
+            continue
+
+        # Great-circle distance, including longitude wraparound.
+        dlat = np.radians(lat[rows] - row.lat)[:, None]
+        dlon = np.radians(lon - row.lon)[None, :]
+
+        a = (
+            np.sin(dlat / 2) ** 2
+            + np.cos(np.radians(row.lat))
+            * np.cos(np.radians(lat[rows]))[:, None]
+            * np.sin(dlon / 2) ** 2
+        )
+
+        distance = 6371.0 * 2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+        local_area = area[rows, :]
+
+        compatible = (
+            (distance <= search_radius_km)
+            & np.isfinite(local_area)
+            & (local_area > 0)
+            & (np.abs(local_area / ref - 1) <= area_tolerance)
+        )
+
+        if compatible.any():
+            i, j = np.unravel_index(
+                np.where(compatible, distance, np.inf).argmin(),
+                distance.shape,
+            )
+            selected.loc[plant, ["lat", "lon"]] = lat[rows[i]], lon[j]
+            selected.loc[plant, "status"] = "matched"
+
+    unmatched = selected.index[selected.status != "matched"]
+
+    if len(unmatched):
+        message = f"No hydrological grid match for: {unmatched.tolist()}"
+        if on_unmatched == "raise":
+            raise ValueError(message)
+        logger.warning("%s. Falling back to nearest cells.", message)
+
+    return selected
+
+
+def resolve_glofas_locations(glofas, powerplants, config=None):
+    """Resolve plant locations using the configured grid matching method."""
+    config = config or {}
+    method = config.get("method", "nearest")
+
+    if method == "nearest":
+        return powerplants
+
+    if method != "catchment_area":
+        raise ValueError(f"Unknown GloFAS grid matching method: {method}")
+
+    if powerplants.empty:
+        return powerplants
+
+    import geopandas as gpd
+
+    path = config["catchments"]
+    column = config.get("catchment_area_column", "UP_AREA")
+
+    points = gpd.GeoDataFrame(
+        geometry=gpd.points_from_xy(powerplants.lon, powerplants.lat),
+        crs="EPSG:4326",
+    )
+
+    crs = gpd.read_file(path, rows=1).crs
+    if crs is None:
+        raise ValueError("Catchment dataset requires a valid CRS.")
+
+    points = points.to_crs(crs)
+
+    basins = gpd.read_file(path, bbox=tuple(points.total_bounds))[[column, "geometry"]]
+
+    joined = gpd.sjoin(points, basins, how="left", predicate="within")
+
+    # Ambiguous polygon assignments are treated as missing references.
+    unique = joined.loc[~joined.index.duplicated(keep=False)]
+    reference = unique[column].reindex(points.index)
+    reference.index = powerplants.index
+
+    with xr.open_dataset(config["upstream_area"]) as ds:
+        # GloFAS upstream area is expressed in square metres.
+        area = (
+            ds["uparea"].sel(
+                latitude=glofas.latitude.values,
+                longitude=glofas.longitude.values,
+                method="nearest",
+                tolerance=1e-6,
+            )
+            / 1e6
+        )
+
+        matched = match_glofas_grid_cells(
+            glofas,
+            powerplants,
+            area,
+            reference,
+            search_radius_km=config.get("search_radius_km", 15.0),
+            area_tolerance=config.get("area_tolerance", 0.20),
+            on_unmatched=config.get("on_unmatched", "nearest"),
+        )
+
+    return powerplants.assign(
+        lat=matched.lat,
+        lon=matched.lon,
+    )
+
+
 def extract_glofas_discharge(
     glofas: xr.Dataset,
     powerplants: pd.DataFrame,
+    *,
+    upstream_area_km2: xr.DataArray | None = None,
+    catchment_areas_km2: pd.Series | None = None,
+    search_radius_km: float = 15.0,
+    area_tolerance: float = 0.20,
+    on_unmatched: str = "nearest",
 ) -> pd.DataFrame:
     """Extract routed GloFAS discharge [m3/s] at hydropower plant locations."""
+    if (upstream_area_km2 is None) != (catchment_areas_km2 is None):
+        raise ValueError("Both catchment area inputs must be provided.")
+
+    if upstream_area_km2 is not None:
+        powerplants = match_glofas_grid_cells(
+            glofas,
+            powerplants,
+            upstream_area_km2,
+            catchment_areas_km2,
+            search_radius_km=search_radius_km,
+            area_tolerance=area_tolerance,
+            on_unmatched=on_unmatched,
+        )
+
     if "dis24" not in glofas:
         raise ValueError("GloFAS dataset must contain variable 'dis24'.")
 
@@ -133,6 +315,7 @@ def extract_inflow_df(
     ppl_df: pd.DataFrame,
     glofas_xr: xr.Dataset,
     inflow_scaling: float,
+    grid_matching=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -144,7 +327,8 @@ def extract_inflow_df(
     # Height may be unknown especially for smaller reservoirs
     ppl_height_m = ppl_hydro_df["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
 
-    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, ppl_hydro_df)
+    locations = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
+    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, locations)
 
     # To get hydro potential inflow must be multiplied by height, g and a scaling factor
     # TODO Get rid of a scaling factor
@@ -194,6 +378,7 @@ if __name__ == "__main__":
         ppl_df=ppls,
         glofas_xr=glofas_xr,
         inflow_scaling=inflow_scaling,
+        grid_matching=snakemake.params.grid_matching,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

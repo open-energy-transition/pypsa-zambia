@@ -32,6 +32,7 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
+from build_glofas_profile import resolve_glofas_locations
 
 logger = create_logger(__name__)
 
@@ -45,6 +46,7 @@ def extract_inflow_df(
     glofas_xr: xr.Dataset,
     # TODO Implement normalisation
     k: int = 1,
+    grid_matching=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -54,6 +56,7 @@ def extract_inflow_df(
     # TODO Account for the case when there is no hydro generation
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
+    ppl_hydro_df = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
 
     ppl_hydro_lat = xr.DataArray(
         ppl_hydro_df["lat"].to_numpy(),
@@ -145,7 +148,10 @@ if __name__ == "__main__":
     glofas_xr = xr.open_dataset(snakemake.input.glofas)
 
     inflow_ppl_df = extract_inflow_df(
-        snapshots=snakemake.params.snapshots, ppl_df=ppls, glofas_xr=glofas_xr
+        snapshots=snakemake.params.snapshots,
+        ppl_df=ppls,
+        glofas_xr=glofas_xr,
+        grid_matching=snakemake.params.grid_matching,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)
