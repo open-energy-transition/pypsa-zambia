@@ -122,6 +122,7 @@ Exemplary unsolved network clustered to 37 nodes:
 """
 
 import logging
+from collections.abc import Iterable
 from functools import reduce
 
 import geopandas as gpd
@@ -134,6 +135,8 @@ from _helpers import (
     add_year_suffix_to_carriers,
     configure_logging,
     create_logger,
+    get_aggregate_carriers,
+    get_base_carrier,
     locate_bus,
     nearest_shape,
     read_csv_nafix,
@@ -151,6 +154,11 @@ from pypsa.clustering.spatial import (
 )
 
 idx = pd.IndexSlice
+
+from hydro_cascade import (
+    pop_cascade_storage_units,
+    restore_cascade_storage_units,
+)
 
 logger = create_logger(__name__)
 
@@ -564,6 +572,7 @@ def clustering_for_n_clusters(
     else:
         busmap = custom_busmap
 
+    cascade_static, cascade_dynamic = pop_cascade_storage_units(n)
     clustering = get_clustering_from_busmap(
         n,
         busmap,
@@ -576,6 +585,12 @@ def clustering_for_n_clusters(
         generator_strategies=generator_strategies,
         one_port_strategies=one_port_strategies,
         scale_link_capital_costs=False,
+    )
+    restore_cascade_storage_units(
+        clustering.n,
+        cascade_static,
+        cascade_dynamic,
+        busmap,
     )
 
     if not n.links.empty:
@@ -636,7 +651,7 @@ def replace_components(n, c, df, pnl):
 def groupby_bus_carrier(
     network: pypsa.Network,
     aggregation_strategies: dict,
-    exclude_carriers: list = [],
+    exclude_carriers: Iterable[str] = (),
 ) -> None:
     """
     Group generators and storage units by (bus, carrier).
@@ -655,7 +670,7 @@ def groupby_bus_carrier(
     None
     """
     # Carriers for aggregation
-    carriers = set(network.generators.carrier) - set(exclude_carriers)
+    carriers = get_aggregate_carriers(network, exclude_carriers)
 
     # Create 1:1 busmap
     busmap = pd.Series(network.buses.index, index=network.buses.index)
@@ -679,6 +694,9 @@ def groupby_bus_carrier(
     # Replace generators in network
     replace_components(network, "Generator", generators, generators_pnl)
 
+    # Keep cascade reservoirs separate from ordinary StorageUnit aggregation.
+    cascade_static, cascade_dynamic = pop_cascade_storage_units(network)
+
     # Group storage units
     storage_units, storage_units_pnl = aggregateoneport(
         network,
@@ -689,6 +707,13 @@ def groupby_bus_carrier(
 
     # Replace storage units in network
     replace_components(network, "StorageUnit", storage_units, storage_units_pnl)
+
+    restore_cascade_storage_units(
+        network,
+        cascade_static,
+        cascade_dynamic,
+        busmap,
+    )
 
 
 if __name__ == "__main__":
@@ -728,7 +753,7 @@ if __name__ == "__main__":
     exclude_carriers = snakemake.params.clustering["cluster_network"].get(
         "exclude_carriers", []
     )
-    aggregate_carriers = set(n.generators.carrier) - set(exclude_carriers)
+    aggregate_carriers = get_aggregate_carriers(n, exclude_carriers)
 
     # Option for subregion
     subregion_shapes = snakemake.input.get("subregion_shapes")
@@ -740,7 +765,14 @@ if __name__ == "__main__":
     n.determine_network_topology()
     if snakemake.wildcards.clusters.endswith("m"):
         n_clusters = int(snakemake.wildcards.clusters[:-1])
-        aggregate_carriers = snakemake.params.electricity.get("conventional_carriers")
+        conventional_carriers = set(
+            snakemake.params.electricity.get("conventional_carriers", [])
+        )
+        aggregate_carriers = {
+            carrier
+            for carrier in aggregate_carriers
+            if get_base_carrier(carrier) in conventional_carriers
+        }
     elif snakemake.wildcards.clusters.endswith("flex"):
         n_clusters = min(len(n.buses), int(snakemake.wildcards.clusters[:-4]))
     elif snakemake.wildcards.clusters == "all":
@@ -749,7 +781,6 @@ if __name__ == "__main__":
         n_clusters = n.buses.groupby(["country", "sub_network"]).ngroups
     else:
         n_clusters = int(snakemake.wildcards.clusters)
-        aggregate_carriers = None
 
     aggregation_strategies = snakemake.params.aggregation_strategies
 
@@ -840,7 +871,11 @@ if __name__ == "__main__":
 
     # Groupby carrier and bus for overnight simulation
     if config["foresight"] == "overnight":
-        groupby_bus_carrier(nc, aggregation_strategies)
+        groupby_bus_carrier(
+            nc,
+            aggregation_strategies,
+            exclude_carriers=exclude_carriers,
+        )
 
     # Restore line types lost when clustering creates a new network.
     used_line_types = pd.Index(
