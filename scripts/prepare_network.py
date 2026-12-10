@@ -73,7 +73,9 @@ from _helpers import (
 from add_electricity import update_transmission_costs
 from utility_custom_features import (
     add_interconnectors,
+    get_modelled_country,
     load_interconnector_data,
+    load_trade_overrides,
 )
 
 idx = pd.IndexSlice
@@ -458,12 +460,38 @@ if __name__ == "__main__":
             year=snapshot_year,
         )
 
+        trade_config = snakemake.config["validation"]["interconnectors"]
+        direct_only = trade_config.get("direct_only", False)
+
+        country = get_modelled_country(n)
+
+        annual, monthly, capacities = load_trade_overrides(
+            country=country,
+            year=snapshot_year,
+            annual_file=trade_config.get("annual_trade_file") if direct_only else None,
+            monthly_file=(
+                trade_config.get("monthly_trade_profiles")
+                if trade_config.get("seasonal_trade", False)
+                else None
+            ),
+            capacity_file=(
+                trade_config.get("capacity_overrides_file") if direct_only else None
+            ),
+        )
+
+        if trade_config.get("seasonal_trade", False) and monthly is None:
+            raise ValueError("Seasonal trade requires a monthly trade dataset.")
+
         n = add_interconnectors(
             n,
             power_pool_countries,
             power_pool_links,
             substations,
             distance_crs=snakemake.config["crs"]["distance_crs"],
+            direct_only=direct_only,
+            capacity_overrides_mw=capacities,
+            monthly_trade_profile=monthly,
+            trade_overrides_gwh=annual,
         )
     else:
         logger.info(

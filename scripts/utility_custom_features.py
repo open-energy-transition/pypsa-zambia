@@ -97,9 +97,94 @@ def load_interconnector_data(countries_path, links_path, substations_path, year=
     )
 
 
-def find_nearest_bus(n, lat, lon, distance_crs="EPSG:20935"):
-    """Return the nearest Zambian bus to a given latitude and longitude."""
-    buses = n.buses[n.buses["country"] == "ZM"].copy()
+def load_trade_dataset(path, country, year, required_columns):
+    """Select country-specific and year-specific trade data from a CSV."""
+    data = read_csv_nafix(path)
+
+    required = {"country", "year", *required_columns}
+    missing = required.difference(data.columns)
+
+    if missing:
+        raise ValueError(f"Missing columns in {path}: {sorted(missing)}")
+
+    return data.loc[
+        data["country"].eq(country)
+        & pd.to_numeric(data["year"], errors="raise").eq(year)
+    ].copy()
+
+
+def load_trade_overrides(
+    country,
+    year,
+    annual_file=None,
+    monthly_file=None,
+    capacity_file=None,
+):
+    """Load optional annual volumes, monthly profiles and capacity overrides."""
+    annual = None
+    monthly = None
+    capacities = {}
+
+    if annual_file:
+        data = load_trade_dataset(
+            annual_file, country, year, ["imports_gwh", "exports_gwh"]
+        )
+
+        if len(data) > 1:
+            raise ValueError("Duplicate annual trade records.")
+
+        if not data.empty:
+            annual = {
+                direction: float(data.iloc[0][f"{direction}_gwh"])
+                for direction in ("imports", "exports")
+            }
+
+    if monthly_file:
+        data = load_trade_dataset(
+            monthly_file,
+            country,
+            year,
+            ["month", "imports_gwh", "exports_gwh"],
+        )
+
+        data["month"] = pd.to_numeric(data["month"], errors="raise")
+        data = data.sort_values("month")
+
+        if data["month"].tolist() != list(range(1, 13)):
+            raise ValueError(
+                f"Expected twelve unique monthly trade records for {country}, {year}."
+            )
+
+        monthly = {
+            direction: data[f"{direction}_gwh"].astype(float).tolist()
+            for direction in ("imports", "exports")
+        }
+
+    if capacity_file:
+        data = load_trade_dataset(capacity_file, country, year, ["name", "capacity_mw"])
+
+        if data["name"].duplicated().any():
+            raise ValueError("Duplicate interconnector capacity records.")
+
+        capacities = data.set_index("name")["capacity_mw"].astype(float).to_dict()
+
+    return annual, monthly, capacities
+
+
+def get_modelled_country(n):
+    """Identify the country represented by a national network."""
+    countries = n.buses.country.dropna()
+    countries = countries[countries.ne("")].unique()
+
+    if len(countries) != 1:
+        raise ValueError("External trade requires a single modelled country.")
+
+    return countries[0]
+
+
+def find_nearest_bus(n, lat, lon, distance_crs, country):
+    """Return the nearest domestic bus to a given latitude and longitude."""
+    buses = n.buses[n.buses["country"] == country].copy()
     buses = gpd.GeoDataFrame(
         buses,
         geometry=gpd.points_from_xy(buses["x"], buses["y"]),
@@ -124,18 +209,18 @@ def add_foreign_buses(n, power_pool_countries):
     return n
 
 
-def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs):
+def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs, country):
     """Add cross-border links to the network."""
     for _, row in power_pool_links.iterrows():
         name = row["name"]
-        if row["from_country"] == "ZM":
+        if row["from_country"] == country:
             lat, lon = substation_dict[name]
-            bus0 = find_nearest_bus(n, lat, lon, distance_crs)
+            bus0 = find_nearest_bus(n, lat, lon, distance_crs, country)
         else:
             bus0 = row["from_country"]
-        if row["to_country"] == "ZM":
+        if row["to_country"] == country:
             lat, lon = substation_dict[name]
-            bus1 = find_nearest_bus(n, lat, lon, distance_crs)
+            bus1 = find_nearest_bus(n, lat, lon, distance_crs, country)
         else:
             bus1 = row["to_country"]
 
@@ -153,8 +238,62 @@ def add_cross_border_links(n, power_pool_links, substation_dict, distance_crs):
     return n
 
 
-def add_trade_components(n, power_pool_countries, hours_per_year=8760):
-    """Add import loads and export generators for neighbouring countries."""
+def build_monthly_trade_profiles(snapshots, monthly_trade_profile):
+    """Convert monthly energy shares into hourly profiles per annual GWh."""
+    if not isinstance(snapshots, pd.DatetimeIndex):
+        raise ValueError("Seasonal trade requires datetime snapshots.")
+
+    if snapshots.year.nunique() != 1:
+        raise ValueError("Seasonal trade requires a single snapshot year.")
+
+    months = pd.date_range(
+        f"{snapshots.year[0]}-01-01",
+        periods=12,
+        freq="MS",
+    )
+
+    hours = pd.Series(
+        months.days_in_month * 24,
+        index=months.month,
+    )
+
+    profiles = {}
+
+    for direction in ("imports", "exports"):
+        values = pd.Series(
+            monthly_trade_profile[direction],
+            index=months.month,
+            dtype=float,
+        )
+
+        if not (
+            values.ge(0).all() and values.lt(float("inf")).all() and values.sum() > 0
+        ):
+            raise ValueError(f"Invalid monthly {direction} profile.")
+
+        monthly_power = values / values.sum() * 1000 / hours
+
+        profiles[direction] = pd.Series(
+            snapshots.month.map(monthly_power),
+            index=snapshots,
+        )
+
+    return profiles
+
+
+def add_trade_components(
+    n,
+    power_pool_countries,
+    hours_per_year=8760,
+    monthly_trade_profile=None,
+):
+    """Add trade components with annual or seasonal profiles."""
+    profiles = (
+        build_monthly_trade_profiles(n.snapshots, monthly_trade_profile)
+        if monthly_trade_profile is not None
+        else None
+    )
+
     for _, row in power_pool_countries.iterrows():
         country = row["country"]
         if country not in n.buses.index:
@@ -163,13 +302,28 @@ def add_trade_components(n, power_pool_countries, hours_per_year=8760):
         load_name = f"import_{country}"
         gen_name = f"export_{country}"
 
+        export_power = annual_gwh_to_average_mw(row["demand_gwh"], hours_per_year)
+        import_capacity = annual_gwh_to_average_mw(
+            row["generation_gwh"], hours_per_year
+        )
+        import_availability = 1.0
+
+        if profiles is not None:
+            export_power = profiles["exports"] * row["demand_gwh"]
+            import_power = profiles["imports"] * row["generation_gwh"]
+            import_capacity = import_power.max()
+
+            import_availability = (
+                import_power / import_capacity if import_capacity > 0 else 0.0
+            )
+
         if load_name not in n.loads.index:
             n.add(
                 "Load",
                 load_name,
                 bus=country,
                 carrier="import",
-                p_set=annual_gwh_to_average_mw(row["demand_gwh"], hours_per_year),
+                p_set=export_power,
             )
 
         if gen_name not in n.generators.index:
@@ -178,9 +332,11 @@ def add_trade_components(n, power_pool_countries, hours_per_year=8760):
                 gen_name,
                 bus=country,
                 carrier="export",
-                p_nom=annual_gwh_to_average_mw(row["generation_gwh"], hours_per_year),
+                p_nom=import_capacity,
+                p_max_pu=import_availability,
                 marginal_cost=row["marginal_cost"],
             )
+
     return n
 
 
@@ -191,15 +347,129 @@ def add_interconnectors(
     substations,
     distance_crs,
     hours_per_year=8760,
+    direct_only=False,
+    capacity_overrides_mw=None,
+    monthly_trade_profile=None,
+    trade_overrides_gwh=None,
 ):
-    """Add foreign buses, interconnectors, and trade components to the network."""
+    """Add foreign buses, interconnectors, and trade components to the network.
+
+    If direct_only is enabled, retain only direct connections between
+    the modelled country and neighbouring countries.
+    """
+    country = get_modelled_country(n)
+
+    if direct_only:
+        mask = power_pool_links["from_country"].eq(country) ^ power_pool_links[
+            "to_country"
+        ].eq(country)
+
+        logger.info(
+            "Excluding %d links outside the modelled country's borders.",
+            (~mask).sum(),
+        )
+
+        power_pool_links = power_pool_links.loc[mask].copy()
+
+        if capacity_overrides_mw:
+            overrides = pd.Series(capacity_overrides_mw, dtype=float)
+
+            unknown = overrides.index.difference(power_pool_links["name"])
+            if len(unknown):
+                raise ValueError(f"Unknown direct interconnectors: {list(unknown)}")
+
+            if overrides.isna().any() or overrides.le(0).any():
+                raise ValueError("Interconnector capacity overrides must be positive.")
+
+            updated = power_pool_links["name"].map(overrides)
+
+            power_pool_links["capacity_mw"] = updated.fillna(
+                power_pool_links["capacity_mw"]
+            )
+
+        neighbours = power_pool_links["to_country"].where(
+            power_pool_links["from_country"].eq(country),
+            power_pool_links["from_country"],
+        )
+
+        capacities = power_pool_links.groupby(neighbours)["capacity_mw"].sum()
+        total_capacity = capacities.sum()
+
+        if total_capacity <= 0:
+            raise ValueError("No direct interconnector capacity available.")
+
+        total_imports = power_pool_countries["generation_gwh"].sum()
+        total_exports = power_pool_countries["demand_gwh"].sum()
+
+        original_imports = total_imports
+
+        if trade_overrides_gwh is not None:
+            total_imports = float(trade_overrides_gwh["imports"])
+            total_exports = float(trade_overrides_gwh["exports"])
+
+            if not all(
+                np.isfinite(value) and value >= 0
+                for value in (total_imports, total_exports)
+            ):
+                raise ValueError("Invalid annual trade volume overrides.")
+
+        if total_exports * 1000 / hours_per_year > total_capacity:
+            raise ValueError("National export demand exceeds direct transfer capacity.")
+
+        if total_imports * 1000 / hours_per_year > total_capacity:
+            raise ValueError(
+                "National import availability exceeds direct transfer capacity."
+            )
+
+        import_cost = (
+            (
+                power_pool_countries["generation_gwh"]
+                * power_pool_countries["marginal_cost"]
+            ).sum()
+            / original_imports
+            if original_imports > 0
+            else 0.0
+        )
+
+        power_pool_countries = power_pool_countries.loc[
+            power_pool_countries["country"].isin(capacities.index)
+        ].copy()
+
+        missing = capacities.index.difference(power_pool_countries["country"])
+
+        if len(missing):
+            raise ValueError(
+                f"Missing country data for direct interconnectors: {list(missing)}"
+            )
+
+        shares = power_pool_countries["country"].map(capacities) / total_capacity
+
+        power_pool_countries["generation_gwh"] = shares * total_imports
+        power_pool_countries["demand_gwh"] = shares * total_exports
+        power_pool_countries["marginal_cost"] = import_cost
+
+        logger.warning(
+            "Allocating national trade to direct interconnectors by capacity: "
+            "%.2f GWh import availability and %.2f GWh export demand. "
+            "These allocations do not represent observed bilateral flows.",
+            total_imports,
+            total_exports,
+        )
+
     substation_dict = {
         row["name"]: (row["lat"], row["lon"]) for _, row in substations.iterrows()
     }
 
     n = add_foreign_buses(n, power_pool_countries)
-    n = add_cross_border_links(n, power_pool_links, substation_dict, distance_crs)
-    n = add_trade_components(n, power_pool_countries, hours_per_year)
+    n = add_cross_border_links(
+        n, power_pool_links, substation_dict, distance_crs, country
+    )
+    n = add_trade_components(
+        n,
+        power_pool_countries,
+        hours_per_year,
+        monthly_trade_profile=monthly_trade_profile,
+    )
 
     return n
 
