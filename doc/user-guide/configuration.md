@@ -961,7 +961,7 @@ compatibility. The reviewed regional topology can be selected using:
 ```yaml
 validation:
   interconnectors:
-    links_file: data/sapp_links_reviewed.csv
+    links_file: data/interconnector_links.csv
 ```
 
 The reviewed dataset corrects country pairs, voltages and capacities,

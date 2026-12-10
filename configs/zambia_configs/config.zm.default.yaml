@@ -210,7 +210,7 @@ validation:
     # Allocate national trade volumes across direct links by capacity.
     # This does not reproduce observed bilateral physical flows.
     direct_only: false
-    # Use data/sapp_links_reviewed.csv for the reviewed regional topology.
+    # Use data/interconnector_links.csv for the reviewed regional topology.
     countries_file: data/sapp_countries.csv
     links_file: data/sapp_links.csv
     substations_file: data/zm_substations.csv
