@@ -26,11 +26,11 @@ PyPSA-Zambia project is maintained as a soft-fork which means that it's kept in 
 - Keep your project code separate from upstream code if possible (new files or functions). It helps with merging upstream.
 - When resolving merge conflicts, it's worth to add a comment to facilitate reviews
 
-#### Git hand-ons
+#### Git hints
 
 ```
 ### setup remotes
-$ git remote add upstream https://github.com/pypsa-meets-earth/$ pypsa-earth.git
+$ git remote add upstream https://github.com/pypsa-meets-earth/pypsa-earth.git
 $ git remote add origin https://github.com/open-energy-transition/pypsa-zambia.git
 ```
 
@@ -62,14 +62,13 @@ $ git push origin -u new_upstream_merge  # Push the branch to PyPSA-Zambia remot
 Follows up OET soft-fork guide. A detailed original soft-fork maintenance methodology is available in [this document](https://docs.google.com/document/d/1q5Ro2yVpK5lBG2JTIuVAWm5UjnC1-6Tb_SOEVAyruVI/edit?usp=sharing). To use it in this project, we have added a few modifications which are highlighted below.
 
 !!! note
-The original line in the guide (`git push --set-upstream origin upstream`) is a bit risky as it implies `upstream` as a name of a branch and can easily lead to pushing into the upstream repo. The propored workflow revises that.
+The original line in the guide (`git push --set-upstream origin upstream`) is a bit risky as it implies `upstream` as a name of a branch and can easily lead to pushing into the upstream repo. The proposed workflow revises that.
 
 First, the upstream changes must be fetched and placed into a dedicated local branch `upstream_local_branch`. In contrast to the original soft-fork methodology, a name of this local branch allows for a clear distinction between `upstream` as a remote name and a name of a branch which is synchronized with the upstream.
 
 ```
 ### fetch latest changes
 $ git fetch upstream --filter=blob:none
-$
 $ git checkout upstream/main
 # remove an old branch if needed (assuming the old branch is upstream_local_branch)
 $ git branch -d upstream_local_branch
@@ -85,7 +84,7 @@ git push --set-upstream origin upstream_local_branch
 !!! note
 To facilitate maintenance, code-quality issues inherited from PyPSA-Earth upstream should ideally be addressed directly there, rather than introducing project-specific fixes. That helps to avoid unnecessary divergence and recurring conflicts in subsequent merges.
 
-The follofing strategy can be recommended if you experience failing CI testing after the merge:
+The following strategy can be recommended if you experience failing CI testing after the merge:
 - identify whether failing checks originate from upstream or from Zambia-specific changes
 - address upstream issues at their source whenever possible
 - keep local fixes limited to Zambia-specific problems or temporary workarounds when necessary.
