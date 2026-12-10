@@ -46,7 +46,7 @@ upstream        git@github.com:pypsa-meets-earth/pypsa-earth.git (push)
 #### Merging procedure
 
 1. Version 1
-Based on our successful [experience]((https://github.com/open-energy-transition/pypsa-zambia/pull/109)) in this project:
+Based on our successful [experience](https://github.com/open-energy-transition/pypsa-zambia/pull/109) in this project:
 ```
 $ git checkout upstream/main  # DETACHED HEAD STATE
 $ git switch -c upstream_main  # Create a new local branch following upstream main
