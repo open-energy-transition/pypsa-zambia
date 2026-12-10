@@ -215,9 +215,9 @@ validation:
     links_file: data/sapp_links.csv
     substations_file: data/zm_substations.csv
     seasonal_trade: false
-    annual_trade_file: data/zm_trade_annual.csv
-    monthly_trade_profiles: data/zm_trade_monthly.csv
-    capacity_overrides_file: data/zm_interconnector_capacity_overrides.csv
+    annual_trade_file: data/trade_annual.csv
+    monthly_trade_profiles: data/trade_monthly.csv
+    capacity_overrides_file: data/interconnector_capacity_overrides.csv
   custom_powerplants:
     enable: true
     download_data: true

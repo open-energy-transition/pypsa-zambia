@@ -925,9 +925,9 @@ validation:
     links_file: data/sapp_links.csv
     substations_file: data/zm_substations.csv
     seasonal_trade: true
-    annual_trade_file: data/zm_trade_annual.csv
-    monthly_trade_profiles: data/zm_trade_monthly.csv
-    capacity_overrides_file: data/zm_interconnector_capacity_overrides.csv
+    annual_trade_file: data/trade_annual.csv
+    monthly_trade_profiles: data/trade_monthly.csv
+    capacity_overrides_file: data/interconnector_capacity_overrides.csv
 ```
 
 The annual trade volumes are derived from the UN Energy Statistics Yearbook 2023. Monthly profiles are based on ZESCO statistics published by the Energy Regulation Board. Historical transfer capacities are derived from the Zambia Integrated Resource Plan 2023, Table 6.4.
