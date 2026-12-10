@@ -73,7 +73,9 @@ from _helpers import (
 from add_electricity import update_transmission_costs
 from utility_custom_features import (
     add_interconnectors,
+    get_modelled_country,
     load_interconnector_data,
+    load_trade_overrides,
 )
 
 idx = pd.IndexSlice
@@ -459,17 +461,26 @@ if __name__ == "__main__":
         )
 
         trade_config = snakemake.config["validation"]["interconnectors"]
-        monthly_trade_profile = None
+        direct_only = trade_config.get("direct_only", False)
 
-        if trade_config.get("seasonal_trade", False):
-            monthly_trade_profile = trade_config.get("monthly_trade_profiles", {}).get(
-                snapshot_year
-            )
+        country = get_modelled_country(n)
 
-            if monthly_trade_profile is None:
-                raise ValueError(
-                    f"No monthly trade profile available for {snapshot_year}."
-                )
+        annual, monthly, capacities = load_trade_overrides(
+            country=country,
+            year=snapshot_year,
+            annual_file=trade_config.get("annual_trade_file") if direct_only else None,
+            monthly_file=(
+                trade_config.get("monthly_trade_profiles")
+                if trade_config.get("seasonal_trade", False)
+                else None
+            ),
+            capacity_file=(
+                trade_config.get("capacity_overrides_file") if direct_only else None
+            ),
+        )
+
+        if trade_config.get("seasonal_trade", False) and monthly is None:
+            raise ValueError("Seasonal trade requires a monthly trade dataset.")
 
         n = add_interconnectors(
             n,
@@ -477,16 +488,10 @@ if __name__ == "__main__":
             power_pool_links,
             substations,
             distance_crs=snakemake.config["crs"]["distance_crs"],
-            direct_only=snakemake.config["validation"]["interconnectors"].get(
-                "direct_only", False
-            ),
-            capacity_overrides_mw=snakemake.config["validation"]["interconnectors"]
-            .get("direct_capacity_overrides_mw", {})
-            .get(snapshot_year, {}),
-            monthly_trade_profile=monthly_trade_profile,
-            trade_overrides_gwh=trade_config.get("direct_trade_overrides_gwh", {}).get(
-                snapshot_year
-            ),
+            direct_only=direct_only,
+            capacity_overrides_mw=capacities,
+            monthly_trade_profile=monthly,
+            trade_overrides_gwh=annual,
         )
     else:
         logger.info(
