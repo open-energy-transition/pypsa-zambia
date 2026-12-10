@@ -24,6 +24,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
 
+* Prevent double counting of shared hydraulic inflows across parallel hydropower installations [PR #492](https://github.com/open-energy-transition/pypsa-zambia/pull/492).
+
 * Fix GloFAS time alignment for cascading hydropower and share preprocessing with conventional hydropower [PR #489](https://github.com/open-energy-transition/pypsa-zambia/pull/489).
 
 * Preserve Namibia's country code when reading interconnector data [PR #491](https://github.com/open-energy-transition/pypsa-zambia/pull/491).
