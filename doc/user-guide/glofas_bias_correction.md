@@ -22,7 +22,9 @@ Select `none`, `annual` or `monthly` through `renewable.hydro.glofas.bias_correc
 
 The required CSV columns are `country`, `target_id`, `discharge_type`, `month` and `factor`. Additional provenance columns, such as reference period, data source and grid-matching method, are recommended for reproducibility.
 
-The correction factors must be provided by the user. No country-specific calibration is enabled by default.
+The repository includes 65 correction coefficients derived from ERB and GloFAS data for Zambia. Users may replace or extend the CSV for other countries and calibration periods. No country-specific calibration is enabled by default.
+
+Compatibility of the ERB-derived coefficients with the repository's CC-BY-4.0 licence remains subject to confirmation before merging. GRDC-derived experimental coefficients are not included.
 
 ## Zambia historical calibration
 
@@ -45,3 +47,13 @@ Applying these factors to Itezhi-Tezhi alone, or to all three local cascade infl
 These experiments demonstrate the importance of hydrological calibration but do not establish validated correction factors for the cascade. Spatial transfer of correction factors, reservoir regulation and missing operational constraints limit their applicability.
 
 Hydrological bias correction should remain independent of calibration against electricity generation.
+
+## References
+
+- Energy Regulation Board (ERB), *Energy Sector Report 2023*, Appendix 4, p. 78, 2024. [Link](https://www.erb.org.zm/wp-content/uploads/files/esr2023.pdf) (accessed on 11 December 2026).
+- Grimaldi, S. et al., *GloFAS v4.0 hydrological reanalysis*, European Commission, 2022. [Link](https://publications.jrc.ec.europa.eu/repository/handle/JRC131349) (accessed on 11 December 2026).
+- Global Runoff Data Centre (GRDC), *River discharge observations*, including Kafue Hook Bridge (station 1591404), n.d. [Link](https://portal.grdc.bafg.de/) (accessed on 11 December 2026).
+- Global Runoff Data Centre (GRDC), *Data Policy and Licences*, n.d. [Link](https://grdc.bafg.de/about/data_policy/index.html) (accessed on 11 December 2026).
+- Copernicus Emergency Management Service (CEMS), *CEMS-FLOODS datasets licence*, revision 1, n.d. [Link](https://ewds.climate.copernicus.eu/licences/cems-floods) (accessed on 11 December 2026).
+
+Contains modified Copernicus Emergency Management Service information (2023).
