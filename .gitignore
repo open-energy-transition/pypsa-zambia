@@ -33,6 +33,7 @@ dag.svg
 gurobi.log
 gadm_shapes.geojson
 doc/*.vscode/settings.json
+CLAUDE.md
 
 # credential files
 scripts/data_upload/.zenodo.ini

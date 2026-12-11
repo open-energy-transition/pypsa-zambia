@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Left empty: the files are taken from the Sandbox record with --from-sandbox.
+files: []
+
+# Copy the record ID printed by --upload or --new-version here
+zenodo:
+  sandbox_record_id: "501170"
+  production_record_id:
+
+metadata:
+  title: "PyPSA-Zambia 2013 Weather Cutout"
+  description: |
+    <p>ERA5 weather cutout for Zambia for the <strong>2013 weather
+    year</strong>, prepared with atlite for the PyPSA-Zambia workflow.</p>
+
+  creators:
+  - person_or_org:
+      name: "Simpemba, Mwiche"
+      type: personal
+      given_name: "Mwiche"
+      family_name: "Simpemba"
+    affiliations:
+    - name: "Open Energy Transition"
+  keywords:
+  - weather
+  - energy system modelling
+  - ERA5
+  - atlite
+  - PyPSA-Zambia
+  - Zambia

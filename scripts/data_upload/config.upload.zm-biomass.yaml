@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Left empty: the files are taken from the Sandbox record with --from-sandbox.
+files: []
+
+# Copy the record ID printed by --upload or --new-version here
+zenodo:
+  sandbox_record_id: "501547"
+  production_record_id:
+
+metadata:
+  title: "PyPSA-Zambia Biomass Potential"
+  description: |
+    <p>Biomass power potential (MW) per province of Zambia, used by
+    PyPSA-Zambia to add extendable biomass generators.</p>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"

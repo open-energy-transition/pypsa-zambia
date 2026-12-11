@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Left empty: the files are taken from the Sandbox record with --from-sandbox.
+files: []
+
+# Copy the record ID printed by --upload or --new-version here
+zenodo:
+  sandbox_record_id: "565480"
+  production_record_id:
+
+# The Sandbox record holds sapp_countries.csv and line_types.csv
+metadata:
+  title: "PyPSA-Zambia SAPP Trade Data"
+  description: |
+    <p>Processed input data used for power system modelling of Zambia and
+    the Southern African Power Pool (SAPP).</p>
+    <p>Data is derived from reports published by the Energy Regulation Board
+    (ERB), Zambia and from the SAPP website. Users should refer to the
+    original sources for official use.</p>
+    <ul>
+      <li>ERB Report: https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf</li>
+      <li>SAPP: https://www.sapp.co.zw/interconnectors</li>
+    </ul>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"

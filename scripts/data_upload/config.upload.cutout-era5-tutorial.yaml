@@ -2,8 +2,11 @@
 #
 # SPDX-License-Identifier: CC0-1.0
 
-file: cutouts/zm-2013-tutorial-era5.nc
+# Files to upload with --upload or --new-version, relative to the repository root
+files:
+- cutouts/zm-2013-tutorial-era5.nc
 
+# Copy the record ID printed by --upload or --new-version here
 zenodo:
   sandbox_record_id:
   production_record_id: "23929802"
