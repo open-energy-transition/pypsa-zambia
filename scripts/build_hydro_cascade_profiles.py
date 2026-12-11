@@ -28,10 +28,7 @@ from build_glofas_profile import (
     resolve_glofas_locations,
 )
 from dask.distributed import Client
-from glofas_bias_correction import (
-    apply_discharge_bias_correction,
-    validate_bias_correction_multiplier,
-)
+from glofas_bias_correction import apply_discharge_bias_correction
 from hydro_cascade import (
     load_hydro_powerplants,
     match_cascade_plants_to_powerplants,
@@ -377,9 +374,9 @@ def build_glofas_cascade_hydraulic_inflow(
     multiplier: float = 1.0,
     grid_matching=None,
     bias_correction=None,
+    correction_factors=None,
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
-    validate_bias_correction_multiplier(bias_correction, multiplier)
     topology = pd.read_csv(topology_path)
     topology["upstream"] = topology["upstream"].astype(str).str.strip()
     topology["downstream"] = topology["downstream"].astype(str).str.strip()
@@ -411,12 +408,18 @@ def build_glofas_cascade_hydraulic_inflow(
         cascade_powerplants,
         bias_correction,
         discharge_type="local",
+        correction_factors=correction_factors,
+        multiplier=multiplier,
     )
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         local_discharge,
         hydraulic_heads,
-        multiplier=multiplier,
+        multiplier=(
+            multiplier
+            if (bias_correction or {}).get("scaling_method", "none") == "none"
+            else 1.0
+        ),
     )
 
     return hydraulic_inflow, routing_hours
@@ -429,6 +432,7 @@ def build_glofas_cascade_profile_file(
     hydro_config,
     snapshots,
     output_path,
+    correction_factors=None,
 ):
     """Build and write cascade hydraulic inflow profiles from GloFAS."""
     hydro_powerplants = load_hydro_powerplants(powerplants_path)
@@ -441,6 +445,7 @@ def build_glofas_cascade_profile_file(
         multiplier=hydro_config.get("multiplier", 1.0),
         grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
         bias_correction=hydro_config.get("glofas", {}).get("bias_correction"),
+        correction_factors=correction_factors,
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)
@@ -547,6 +552,7 @@ def build_hydro_cascade_profile_file(
     output_path,
     snapshots=None,
     nprocesses=1,
+    correction_factors=None,
 ):
     """Build a cascade inflow profile using the configured hydrological source."""
     source = hydro_config.get("source", "era5")
@@ -564,6 +570,7 @@ def build_hydro_cascade_profile_file(
             hydro_config=hydro_config,
             snapshots=snapshots,
             output_path=output_path,
+            correction_factors=correction_factors,
         )
         return
 
@@ -601,4 +608,5 @@ if __name__ == "__main__":
         output_path=snakemake.output.profile,
         snapshots=snakemake.config["snapshots"],
         nprocesses=int(snakemake.threads),
+        correction_factors=str(snakemake.input.correction_factors) or None,
     )

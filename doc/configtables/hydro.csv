@@ -27,7 +27,4 @@ glofas,--,dict,GloFAS-specific settings.
 ---- area_tolerance,--,float,Maximum relative catchment area difference. Default: 0.20.
 ---- on_unmatched,--,"nearest, raise",Fallback to the nearest geographic cell or raise an error if no compatible cell is found.
 -- bias_correction,--,dict,Optional statistical correction of GloFAS discharge.
----- method,--,"none, annual_scaling, monthly_scaling",Correction method. Disabled by default.
----- factors_file,--,path,"CSV containing country, target_id, discharge_type, month and factor. Targets use stable source-qualified plant IDs or shared hydraulic resource IDs. Month 0 denotes annual factors."
----- on_missing,--,"uncorrected, raise, fallback",Behaviour for plants without matching correction factors.
----- fallback_factor,--,float,Uniform correction applied only to plants without matching factors. Default 1.0.
+---- scaling_method,--,"none, annual, monthly",Correction method. Uses hydro.multiplier where correction factors are unavailable.

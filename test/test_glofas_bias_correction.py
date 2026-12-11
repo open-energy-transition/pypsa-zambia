@@ -53,7 +53,8 @@ def test_annual_country_selection(discharge, plants, factors_file):
     result = apply_discharge_bias_correction(
         discharge,
         plants,
-        {"method": "annual_scaling", "factors_file": factors_file},
+        {"scaling_method": "annual"},
+        correction_factors=factors_file,
     )
 
     assert result.a.tolist() == [5.0, 10.0]
@@ -64,7 +65,8 @@ def test_monthly_selection(discharge, plants, factors_file):
     result = apply_discharge_bias_correction(
         discharge,
         plants,
-        {"method": "monthly_scaling", "factors_file": factors_file},
+        {"scaling_method": "monthly"},
+        correction_factors=factors_file,
     )
 
     assert result.a.tolist() == pytest.approx([1.0, 4.0])
@@ -75,25 +77,12 @@ def test_discharge_type_selection(discharge, plants, factors_file):
     result = apply_discharge_bias_correction(
         discharge,
         plants,
-        {"method": "annual_scaling", "factors_file": factors_file},
+        {"scaling_method": "annual"},
+        correction_factors=factors_file,
         discharge_type="local",
     )
 
     pd.testing.assert_frame_equal(result, discharge)
-
-
-def test_missing_strict(discharge, plants, factors_file):
-    with pytest.raises(ValueError, match="No local correction"):
-        apply_discharge_bias_correction(
-            discharge,
-            plants,
-            {
-                "method": "annual_scaling",
-                "factors_file": factors_file,
-                "on_missing": "raise",
-            },
-            discharge_type="local",
-        )
 
 
 def test_shared_resource(discharge, plants, factors_file):
@@ -108,7 +97,8 @@ def test_shared_resource(discharge, plants, factors_file):
     result = apply_discharge_bias_correction(
         discharge,
         plants,
-        {"method": "annual_scaling", "factors_file": factors_file},
+        {"scaling_method": "annual"},
+        correction_factors=factors_file,
     )
 
     pd.testing.assert_frame_equal(result, discharge * 0.5)
@@ -121,7 +111,8 @@ def test_ambiguous_project_id(discharge, plants, factors_file):
         apply_discharge_bias_correction(
             discharge,
             plants,
-            {"method": "annual_scaling", "factors_file": factors_file},
+            {"scaling_method": "annual"},
+            correction_factors=factors_file,
         )
 
 
@@ -192,10 +183,9 @@ def test_cascade_local_correction(tmp_path):
         glofas,
         plants,
         topology,
-        bias_correction={
-            "method": "annual_scaling",
-            "factors_file": factors,
-        },
+        multiplier=0.175,
+        bias_correction={"scaling_method": "annual"},
+        correction_factors=factors,
     )
 
     # Upstream discharge is routed with a cyclic 24-hour delay.
@@ -208,48 +198,58 @@ def test_cascade_local_correction(tmp_path):
 
     pd.testing.assert_series_equal(raw_routing, corrected_routing)
 
+    # Verify fallback when a cascade plant has no local correction factor.
+    table = pd.read_csv(factors)
+    table = table.loc[
+        ~(table.target_id.eq("GHPT:G2") & table.discharge_type.eq("local"))
+    ]
+    table.to_csv(factors, index=False)
 
-@pytest.mark.parametrize("multiplier", [0.175, 0.5, 2.0])
-def test_prevent_double_calibration(multiplier):
-    from glofas_bias_correction import validate_bias_correction_multiplier
+    mixed, mixed_routing = build_glofas_cascade_hydraulic_inflow(
+        glofas,
+        plants,
+        topology,
+        multiplier=0.175,
+        bias_correction={"scaling_method": "annual"},
+        correction_factors=factors,
+    )
 
-    with pytest.raises(ValueError, match="hydro.multiplier"):
-        validate_bias_correction_multiplier({"method": "monthly_scaling"}, multiplier)
+    assert mixed["GHPT:G1"].tolist() == pytest.approx([5, 10, 15])
+    assert mixed["GHPT:G2"].tolist() == pytest.approx([0.875, 1.4, 1.4])
+
+    pd.testing.assert_series_equal(raw_routing, mixed_routing)
 
 
-def test_legacy_multiplier_preserved():
-    from glofas_bias_correction import validate_bias_correction_multiplier
-
-    validate_bias_correction_multiplier({"method": "none"}, 0.175)
-    validate_bias_correction_multiplier({"method": "monthly_scaling"}, 1.0)
-
-
-def test_missing_factor_fallback(discharge, plants, factors_file):
+def test_missing_factor_uses_hydro_multiplier(discharge, plants, factors_file):
     result = apply_discharge_bias_correction(
         discharge,
         plants,
-        {
-            "method": "monthly_scaling",
-            "factors_file": factors_file,
-            "on_missing": "fallback",
-            "fallback_factor": 0.175,
-        },
+        {"scaling_method": "monthly"},
+        correction_factors=factors_file,
+        multiplier=0.175,
     )
 
+    # Specific correction factors replace the uniform multiplier.
     assert result.a.tolist() == pytest.approx([1.0, 4.0])
     assert result.b.tolist() == pytest.approx([1.75, 3.5])
 
 
-@pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
-def test_invalid_fallback(discharge, plants, factors_file, factor):
-    with pytest.raises(ValueError, match="Fallback factor"):
+@pytest.mark.parametrize("multiplier", [0, -1, float("nan"), float("inf")])
+def test_invalid_multiplier(discharge, plants, factors_file, multiplier):
+    with pytest.raises(ValueError, match="Hydro multiplier"):
         apply_discharge_bias_correction(
             discharge,
             plants,
-            {
-                "method": "monthly_scaling",
-                "factors_file": factors_file,
-                "on_missing": "fallback",
-                "fallback_factor": factor,
-            },
+            {"scaling_method": "monthly"},
+            correction_factors=factors_file,
+            multiplier=multiplier,
+        )
+
+
+def test_missing_correction_file(discharge, plants):
+    with pytest.raises(ValueError, match="correction factors are required"):
+        apply_discharge_bias_correction(
+            discharge,
+            plants,
+            {"scaling_method": "annual"},
         )

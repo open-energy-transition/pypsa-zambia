@@ -31,10 +31,7 @@
         area_tolerance: 0.20
         on_unmatched: nearest # nearest or raise
       bias_correction:
-        method: none # none, annual_scaling or monthly_scaling
-        factors_file:
-        on_missing: uncorrected # uncorrected, raise or fallback
-        fallback_factor: 1.0
+        scaling_method: none # none, annual or monthly (uses hydro.multiplier where correction factors are unavailable)
     cascading:
       enable: false
       topology:

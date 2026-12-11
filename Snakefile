@@ -755,20 +755,15 @@ GLOFAS_BIAS_CORRECTION = (
 
 
 def glofas_bias_correction_inputs():
-    method = GLOFAS_BIAS_CORRECTION.get("method", "none")
+    method = GLOFAS_BIAS_CORRECTION.get("scaling_method", "none")
 
     if method == "none":
         return []
 
-    if method not in {"annual_scaling", "monthly_scaling"}:
-        raise ValueError(f"Unknown GloFAS bias correction method: {method}")
+    if method not in {"annual", "monthly"}:
+        raise ValueError(f"Unknown GloFAS scaling method: {method}")
 
-    path = GLOFAS_BIAS_CORRECTION.get("factors_file")
-
-    if not path:
-        raise ValueError("GloFAS bias correction requires a factors_file.")
-
-    return [path]
+    return ["data/hydro/glofas_bias_correction.csv"]
 
 
 def glofas_matching_inputs():

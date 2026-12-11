@@ -56,40 +56,33 @@ def apply_discharge_bias_correction(
     powerplants,
     config=None,
     discharge_type="routed",
+    correction_factors=None,
+    multiplier=1.0,
 ):
     """Apply annual or monthly factors without modifying the input data."""
     config = config or {}
-    method = config.get("method", "none")
+    method = config.get("scaling_method", "none")
 
     if method == "none":
         return discharge
 
-    if method not in {"annual_scaling", "monthly_scaling"}:
+    if method not in {"annual", "monthly"}:
         raise ValueError(f"Unknown bias correction method: {method}")
 
-    on_missing = config.get("on_missing", "uncorrected")
-
-    if on_missing not in {"uncorrected", "raise", "fallback"}:
-        raise ValueError(f"Unknown missing-factor policy: {on_missing}")
-
-    fallback_factor = config.get("fallback_factor", 1.0)
-
-    if on_missing == "fallback":
-        fallback_factor = float(fallback_factor)
-        if not np.isfinite(fallback_factor) or fallback_factor <= 0:
-            raise ValueError("Fallback factor must be positive and finite.")
+    if not np.isfinite(multiplier) or multiplier <= 0:
+        raise ValueError("Hydro multiplier must be positive and finite.")
 
     if discharge_type not in {"routed", "local"}:
         raise ValueError(f"Unknown discharge type: {discharge_type}")
 
-    if not config.get("factors_file"):
-        raise ValueError("Bias correction requires a factors_file.")
+    if not correction_factors:
+        raise ValueError("GloFAS correction factors are required.")
 
     if not isinstance(discharge.index, pd.DatetimeIndex):
         raise ValueError("Bias correction requires datetime-indexed discharge.")
 
-    factors = load_correction_factors(config["factors_file"])
-    months = [0] if method == "annual_scaling" else list(range(1, 13))
+    factors = load_correction_factors(correction_factors)
+    months = [0] if method == "annual" else list(range(1, 13))
 
     factors = factors.loc[
         factors.discharge_type.eq(discharge_type) & factors.month.isin(months)
@@ -129,8 +122,7 @@ def apply_discharge_bias_correction(
 
         if not targets:
             missing_targets.append(plant)
-            if on_missing == "fallback":
-                corrected[plant] *= fallback_factor
+            corrected[plant] *= multiplier
             continue
 
         if len(targets) != 1:
@@ -154,20 +146,18 @@ def apply_discharge_bias_correction(
         if set(values.index) != set(months):
             raise ValueError(f"Incomplete correction factors for {target}.")
 
-        if method == "annual_scaling":
+        if method == "annual":
             corrected[plant] *= values.loc[0]
         else:
             corrected[plant] *= discharge.index.month.map(values).to_numpy()
 
     if missing_targets:
-        message = (
-            f"No {discharge_type} correction factors for plants: " f"{missing_targets}"
+        logger.warning(
+            "No %s correction factors for plants %s. Using hydro.multiplier=%s.",
+            discharge_type,
+            missing_targets,
+            multiplier,
         )
-
-        if on_missing == "raise":
-            raise ValueError(message)
-
-        logger.info(message)
 
     logger.info(
         "Applied %s to %d distinct %s correction targets.",
@@ -177,9 +167,3 @@ def apply_discharge_bias_correction(
     )
 
     return corrected
-
-
-def validate_bias_correction_multiplier(config, multiplier):
-    """Prevent simultaneous statistical and uniform discharge calibration."""
-    if (config or {}).get("method", "none") != "none" and multiplier != 1.0:
-        raise ValueError("GloFAS bias correction requires hydro.multiplier = 1.0.")

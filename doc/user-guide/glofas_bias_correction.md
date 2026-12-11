@@ -14,11 +14,11 @@ The `discharge_type` column distinguishes routed river discharge from local incr
 
 Annual factors use month 0, while monthly correction requires a complete set of twelve factors. Annual factors are calculated as the ratio of observed to simulated water volumes. Monthly factors are calculated as the ratio of observed to simulated monthly mean discharge.
 
-When bias correction is enabled, `hydro.multiplier` must be set to 1.0 to prevent double calibration. An optional fallback factor can preserve the previous uniform calibration for plants without individual factors.
+Where correction factors are available, they replace `hydro.multiplier`. Plants without correction factors retain `hydro.multiplier`. The two corrections are never applied simultaneously.
 
 ## Configuration
 
-Configure the correction through `renewable.hydro.glofas.bias_correction`, selecting the method, the external factors file and the missing-factor policy.
+Select `none`, `annual` or `monthly` through `renewable.hydro.glofas.bias_correction.scaling_method`. When enabled, correction factors are read from `data/hydro/glofas_bias_correction.csv`.
 
 The required CSV columns are `country`, `target_id`, `discharge_type`, `month` and `factor`. Additional provenance columns, such as reference period, data source and grid-matching method, are recommended for reproducibility.
 
@@ -32,7 +32,7 @@ They cover Victoria Falls, Chishimba Falls, Musonda Falls, Lunzua and Shiwanga'n
 
 These factors constitute an in-sample calibration for 2023, not an independently validated correction for other years. Lusiwasi, Kariba and cascading plants remain uncalibrated pending resolution of hydrological and operational ambiguities.
 
-A fallback factor of 0.175 can be used to retain the previous calibration for these plants. This fallback is not an independently validated hydrological correction.
+Setting `hydro.multiplier` to 0.175 retains the previous calibration for plants without individual factors. This multiplier is not an independently validated hydrological correction.
 
 Reservoir-aware discharge extraction, hydraulic head uncertainty, evaporation and transboundary water allocation remain separate modelling considerations.
 
