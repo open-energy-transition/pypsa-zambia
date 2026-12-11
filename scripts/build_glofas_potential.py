@@ -32,6 +32,8 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
+from build_glofas_profile import resolve_glofas_locations
+from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
@@ -45,6 +47,7 @@ def extract_inflow_df(
     glofas_xr: xr.Dataset,
     # TODO Implement normalisation
     k: int = 1,
+    grid_matching=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -54,6 +57,7 @@ def extract_inflow_df(
     # TODO Account for the case when there is no hydro generation
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
+    ppl_hydro_df = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
 
     ppl_hydro_lat = xr.DataArray(
         ppl_hydro_df["lat"].to_numpy(),
@@ -66,8 +70,11 @@ def extract_inflow_df(
         dims="plant",
         coords={"plant": ppl_hydro_df.index},
     )
-    # Height may be unknown especially for smaller reservoirs
-    ppl_height_m = ppl_hydro_df["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
+    # Hydraulic head may be unknown especially for smaller reservoirs
+    hydraulic_heads = resolve_hydraulic_heads(
+        ppl_hydro_df,
+        default=DEFAULT_DAMHEIGHT_M,
+    )
 
     # TODO Average by a few cells instead taking only the nearest one
     ppl_hydro_inflow_df = (
@@ -85,9 +92,9 @@ def extract_inflow_df(
 
     ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
 
-    # To get hydro potential inflow must be multiplied by height, g and a scaling factor
+    # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(ppl_height_m, axis="columns")
+    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
     ppl_hydro_inflow_df = ppl_hydro_inflow_df * HYDRO_MULTIPLIER
 
     start = snapshots["start"]
@@ -145,7 +152,10 @@ if __name__ == "__main__":
     glofas_xr = xr.open_dataset(snakemake.input.glofas)
 
     inflow_ppl_df = extract_inflow_df(
-        snapshots=snakemake.params.snapshots, ppl_df=ppls, glofas_xr=glofas_xr
+        snapshots=snakemake.params.snapshots,
+        ppl_df=ppls,
+        glofas_xr=glofas_xr,
+        grid_matching=snakemake.params.grid_matching,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

@@ -25,6 +25,7 @@ from atlite import hydro as hydrom
 from build_glofas_profile import (
     align_glofas_inflow_to_snapshots,
     extract_glofas_discharge,
+    resolve_glofas_locations,
 )
 from dask.distributed import Client
 from hydro_cascade import (
@@ -32,6 +33,7 @@ from hydro_cascade import (
     match_cascade_plants_to_powerplants,
     validate_cascade_topology,
 )
+from hydro_utils import resolve_hydraulic_heads
 
 logger = logging.getLogger(__name__)
 
@@ -63,9 +65,6 @@ def build_era5_cascade_hydraulic_inflow(
     topology["upstream"] = topology["upstream"].astype(str).str.strip()
     topology["downstream"] = topology["downstream"].astype(str).str.strip()
     validate_cascade_topology(topology)
-
-    if "damheight_m" not in hydro_powerplants.columns:
-        raise ValueError("Cascade hydro requires power plant column: damheight_m")
 
     resolution_input = hydro_powerplants.assign(
         _cascade_profile_index=hydro_powerplants.index
@@ -151,20 +150,11 @@ def build_era5_cascade_hydraulic_inflow(
 
     discharge = water_volume_to_discharge(local_water_volume)
 
-    dam_heights = pd.to_numeric(
-        cascade_powerplants["damheight_m"],
-        errors="coerce",
-    )
-    invalid_heights = dam_heights[dam_heights.isna() | (dam_heights <= 0)]
-    if not invalid_heights.empty:
-        raise ValueError(
-            "Cascade plants require positive dam heights: "
-            + ", ".join(invalid_heights.index)
-        )
+    hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         discharge,
-        dam_heights,
+        hydraulic_heads,
     )
 
     if clip_min_inflow is not None:
@@ -324,21 +314,22 @@ def water_volume_to_discharge(water_volume: pd.DataFrame) -> pd.DataFrame:
 
 def discharge_to_hydraulic_inflow(
     discharge: pd.DataFrame,
-    dam_heights: pd.Series,
+    hydraulic_heads: pd.Series,
     multiplier: float = 1.0,
 ) -> pd.DataFrame:
     """
     Convert discharge [m3/s] to hydraulic inflow [MW].
 
     This follows the existing PyPSA-Earth GloFAS convention:
-    discharge * dam height * rho_water * g / 1e6 * multiplier,
+    discharge * hydraulic head * rho_water * g / 1e6 * multiplier,
     with rho_water = 1000 kg/m3 and g = 10 m/s2.
     """
-    missing = sorted(set(discharge.columns) - set(dam_heights.index))
+    missing = sorted(set(discharge.columns) - set(hydraulic_heads.index))
 
     if missing:
         raise ValueError(
-            "Missing dam heights for cascade plants: " + ", ".join(map(str, missing))
+            "Missing hydraulic heads for cascade plants: "
+            + ", ".join(map(str, missing))
         )
 
     if multiplier <= 0:
@@ -348,11 +339,31 @@ def discharge_to_hydraulic_inflow(
 
     return (
         discharge.mul(
-            dam_heights[discharge.columns],
+            hydraulic_heads[discharge.columns],
             axis="columns",
         )
         * scaling
     )
+
+
+def warn_shared_glofas_cells(glofas, locations, topology):
+    """Report connected cascade plants assigned to the same GloFAS cell."""
+    lat_idx = glofas.indexes["latitude"].get_indexer(locations.lat, method="nearest")
+    lon_idx = glofas.indexes["longitude"].get_indexer(locations.lon, method="nearest")
+
+    cells = dict(zip(locations.index, zip(lat_idx, lon_idx)))
+
+    for edge in topology.itertuples(index=False):
+        upstream = str(edge.upstream).strip()
+        downstream = str(edge.downstream).strip()
+
+        if cells[upstream] == cells[downstream]:
+            logger.warning(
+                "Cascade plants %s and %s share the same GloFAS grid cell. "
+                "Local incremental discharge may not be resolved.",
+                upstream,
+                downstream,
+            )
 
 
 def build_glofas_cascade_hydraulic_inflow(
@@ -360,6 +371,7 @@ def build_glofas_cascade_hydraulic_inflow(
     hydro_powerplants: pd.DataFrame,
     topology_path,
     multiplier: float = 1.0,
+    grid_matching=None,
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
     topology = pd.read_csv(topology_path)
@@ -376,10 +388,9 @@ def build_glofas_cascade_hydraulic_inflow(
         "travel_time_hours"
     ].astype(float)
 
-    discharge = extract_glofas_discharge(
-        glofas,
-        cascade_powerplants,
-    )
+    locations = resolve_glofas_locations(glofas, cascade_powerplants, grid_matching)
+    warn_shared_glofas_cells(glofas, locations, topology)
+    discharge = extract_glofas_discharge(glofas, locations)
 
     local_discharge = build_local_cascade_discharge(
         discharge,
@@ -387,21 +398,11 @@ def build_glofas_cascade_hydraulic_inflow(
         routing_hours,
     )
 
-    dam_heights = pd.to_numeric(
-        cascade_powerplants["damheight_m"],
-        errors="coerce",
-    )
-
-    invalid_heights = dam_heights[dam_heights.isna() | (dam_heights <= 0)]
-    if not invalid_heights.empty:
-        raise ValueError(
-            "Cascade plants require positive dam heights: "
-            + ", ".join(invalid_heights.index)
-        )
+    hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         local_discharge,
-        dam_heights,
+        hydraulic_heads,
         multiplier=multiplier,
     )
 
@@ -425,6 +426,7 @@ def build_glofas_cascade_profile_file(
         hydro_powerplants=hydro_powerplants,
         topology_path=topology_path,
         multiplier=hydro_config.get("multiplier", 1.0),
+        grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)
