@@ -127,6 +127,31 @@ Required columns:
 ``lat``, ``lon``, ``Duration``, ``Volume_Mm3``, ``DamHeight_m``,
 ``StorageCapacity_MWh``, ``EIC``, and ``projectID``.
 
+Optional columns:
+
+- ``hydraulic_resource_id``: identifies a hydraulic resource shared by
+  parallel hydro installations. When generating GloFAS inflow profiles,
+  installations sharing this identifier receive a fraction of the river
+  discharge proportional to their installed capacity, preventing double
+  counting of the same hydraulic resource. Installations must have
+  consistent hydraulic heads, hydro technologies and discharge profiles.
+  This attribute must not be used to group installations connected in
+  series within a hydro cascade. Missing or empty values preserve the
+  default inflow calculation. The identifier can be any non-empty string,
+  provided that installations sharing the same hydraulic resource use
+  the same value. For example, Kariba North Bank and its extension can
+  both use ``kariba_north_bank``.
+
+- ``hydraulic_head_m``: effective hydraulic head in metres, distinct
+  from the structural dam height. Lowercase snake_case is recommended
+  for this attribute. When provided, this value takes
+  precedence over ``DamHeight_m`` in hydro inflow calculations and
+  cascade energy conversion ratios. Missing values fall back to
+  ``DamHeight_m`` for backward compatibility. Standard GloFAS
+  preprocessing uses a default of 5 m for missing or zero legacy
+  heights, whereas cascade plants require a valid positive head.
+  Explicitly supplied invalid hydraulic heads raise an error.
+
 Considerations for column values:
 
 - ``Fueltype`` should use the corresponding powerplantmatching fuel category, such as ``Natural Gas``.

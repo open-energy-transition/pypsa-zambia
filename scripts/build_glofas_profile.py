@@ -28,15 +28,187 @@ instead of using a usual atlite workflow based on ERA5
 
 """
 
+import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
-from add_electricity import load_powerplants
+from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
 DEFAULT_DAMHEIGHT_M = 5.0  # default reservoir water height
 # HYDRO_MULTIPLIER = 10 * (1e3 * 10.0) / 1e6
+
+
+def extract_glofas_discharge(
+    glofas: xr.Dataset,
+    powerplants: pd.DataFrame,
+) -> pd.DataFrame:
+    """Extract routed GloFAS discharge [m3/s] at hydropower plant locations."""
+    if "dis24" not in glofas:
+        raise ValueError("GloFAS dataset must contain variable 'dis24'.")
+
+    plant_ids = powerplants.index.to_numpy()
+
+    latitudes = xr.DataArray(
+        powerplants["lat"].to_numpy(),
+        dims="plant",
+        coords={"plant": plant_ids},
+    )
+    longitudes = xr.DataArray(
+        powerplants["lon"].to_numpy(),
+        dims="plant",
+        coords={"plant": plant_ids},
+    )
+
+    discharge_xr = glofas["dis24"].sel(
+        latitude=latitudes,
+        longitude=longitudes,
+        method="nearest",
+    )
+
+    if "time" in discharge_xr.dims:
+        time_dim = "time"
+    elif "valid_time" in discharge_xr.dims:
+        time_dim = "valid_time"
+    else:
+        raise ValueError(
+            "GloFAS discharge must contain a 'time' or 'valid_time' dimension."
+        )
+
+    discharge = discharge_xr.transpose(time_dim, "plant").to_pandas()
+    discharge.index = pd.DatetimeIndex(discharge.index, name="time")
+
+    # GloFAS dis24 timestamps mark the end of the preceding 24-hour
+    # averaging period. Shift them to the day represented by the discharge.
+    discharge.index = discharge.index - pd.Timedelta(days=1)
+
+    discharge.columns = plant_ids
+    discharge.columns.name = "plant"
+
+    return discharge
+
+
+def align_glofas_inflow_to_snapshots(
+    inflow: pd.DataFrame,
+    snapshots: dict,
+) -> pd.DataFrame:
+    """Align daily GloFAS inflows with the requested hourly snapshots."""
+    start = pd.Timestamp(snapshots["start"])
+    end = pd.Timestamp(snapshots["end"])
+    inclusive = snapshots.get("inclusive", "left")
+
+    snapshots_hourly = pd.date_range(
+        start,
+        end,
+        freq="1h",
+        inclusive=inclusive,
+    )
+    snapshots_daily = pd.DatetimeIndex(snapshots_hourly.normalize().unique())
+
+    missing_days = snapshots_daily.difference(inflow.index)
+    if not missing_days.empty:
+        preview = ", ".join(str(timestamp) for timestamp in missing_days[:5])
+        if len(missing_days) > 5:
+            preview += ", ..."
+        raise ValueError(
+            "GloFAS inflow does not cover the requested snapshot period. "
+            f"Missing {len(missing_days)} daily timestamp(s): {preview}"
+        )
+
+    ppl_hydro_daily_cut_inflow_df = inflow.loc[snapshots_daily]
+
+    # Preserve the existing linear interpolation between daily GloFAS values.
+    # The last daily value is extended over the remaining hours of that day.
+    ppl_hydro_daily_cut_inflow_df = (
+        ppl_hydro_daily_cut_inflow_df.resample("1h")
+        .interpolate(method="linear")
+        .reindex(snapshots_hourly)
+        .ffill()
+    )
+
+    return ppl_hydro_daily_cut_inflow_df
+
+
+def allocate_shared_hydraulic_inflow(
+    discharge: pd.DataFrame,
+    plants: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Allocate shared river discharge among parallel hydro installations.
+
+    Plants with the same explicit hydraulic_resource_id share one
+    hydraulic resource. Discharge is allocated proportionally to installed
+    capacity, assuming identical hydraulic heads and discharge profiles.
+    """
+    if "hydraulic_resource_id" not in plants.columns:
+        return discharge
+
+    resource_ids = plants["hydraulic_resource_id"].fillna("").astype(str).str.strip()
+
+    allocated = discharge.copy()
+
+    for resource_id, group in plants.loc[resource_ids.ne("")].groupby(resource_ids):
+
+        if len(group) < 2:
+            continue
+
+        capacities = group["p_nom"]
+        try:
+            heights = resolve_hydraulic_heads(group, default=DEFAULT_DAMHEIGHT_M)
+        except ValueError as exc:
+            raise ValueError(
+                f"Inconsistent hydraulic heads for resource {resource_id!r}."
+            ) from exc
+
+        if not np.isfinite(capacities).all() or (capacities <= 0).any():
+            raise ValueError(
+                f"Invalid capacities for hydraulic resource {resource_id!r}."
+            )
+
+        if (
+            not np.isfinite(heights).all()
+            or (heights <= 0).any()
+            or not np.allclose(heights, heights.iloc[0])
+        ):
+            raise ValueError(
+                f"Inconsistent hydraulic heads for resource {resource_id!r}."
+            )
+
+        if group["technology"].nunique(dropna=False) != 1 or group["technology"].iloc[
+            0
+        ] not in ("Reservoir", "Run-Of-River"):
+            raise ValueError(
+                f"Incompatible hydro technologies for resource {resource_id!r}."
+            )
+
+        profiles = discharge.loc[:, group.index]
+        reference = profiles.iloc[:, 0]
+
+        # TODO Resolve GloFAS snapping at the shared hydraulic resource level.
+        if not np.allclose(
+            profiles.to_numpy(),
+            reference.to_numpy()[:, None],
+        ):
+            raise ValueError(
+                f"Different discharge profiles for hydraulic resource "
+                f"{resource_id!r} across plants {group.index.tolist()}. "
+                "Check whether the installations are snapped to different "
+                "GloFAS grid cells."
+            )
+
+        shares = capacities / capacities.sum()
+
+        allocated[group.index] = profiles.astype(float).mul(shares, axis=1)
+
+        logger.info(
+            "Allocated hydraulic resource %s across %d installations: %s",
+            resource_id,
+            len(group),
+            shares.to_dict(),
+        )
+
+    return allocated
 
 
 def extract_inflow_df(
@@ -48,69 +220,29 @@ def extract_inflow_df(
     """
     Extract inflow for locations of hydropowerplants
     """
-    glofas_copy_xr = glofas_xr.copy(deep=True)
-
     # TODO Account for the case when there is no hydro generation
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
 
-    ppl_hydro_lat = xr.DataArray(
-        ppl_hydro_df["lat"].to_numpy(),
-        dims="plant",
-        coords={"plant": ppl_hydro_df.index},
+    # Hydraulic head may be unknown especially for smaller reservoirs
+    hydraulic_heads = resolve_hydraulic_heads(
+        ppl_hydro_df,
+        default=DEFAULT_DAMHEIGHT_M,
     )
 
-    ppl_hydro_lon = xr.DataArray(
-        ppl_hydro_df["lon"].to_numpy(),
-        dims="plant",
-        coords={"plant": ppl_hydro_df.index},
-    )
-    # Height may be unknown especially for smaller reservoirs
-    ppl_height_m = ppl_hydro_df["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
+    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, ppl_hydro_df)
 
-    # TODO Average by a few cells instead taking only the nearest one
-    ppl_hydro_inflow_df = (
-        glofas_copy_xr["dis24"]
-        .sel(
-            latitude=ppl_hydro_lat,
-            longitude=ppl_hydro_lon,
-            method="nearest",
-        )
-        .to_pandas()
+    # Allocate shared discharge before converting it to energy units.
+    ppl_hydro_inflow_df = allocate_shared_hydraulic_inflow(
+        ppl_hydro_inflow_df, ppl_hydro_df
     )
 
-    ppl_hydro_inflow_df.index.name = "time"
-    ppl_hydro_inflow_df.columns.name = "plant"
-
-    ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
-
-    # To get hydro potential inflow must be multiplied by height, g and a scaling factor
+    # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(ppl_height_m, axis="columns")
+    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
     ppl_hydro_inflow_df = ppl_hydro_inflow_df * inflow_scaling
 
-    start = snapshots["start"]
-    end = snapshots["end"]
-    snapshots_daily = pd.date_range(start, end, freq="1d")
-
-    ppl_hydro_daily_cut_inflow_df = ppl_hydro_inflow_df.loc[
-        ppl_hydro_inflow_df.index.isin(snapshots_daily)
-    ]
-
-    ppl_hydro_daily_cut_inflow_df = ppl_hydro_daily_cut_inflow_df.resample(
-        "1h"
-    ).interpolate(method="linear")
-
-    if ppl_hydro_daily_cut_inflow_df.empty:
-        start_year = snapshots_daily.year.min()
-        end_year = snapshots_daily.year.max()
-        raise ValueError(
-            f"The inflow dataframe is empty. A likely error is indexes mismatch "
-            f"{ppl_hydro_inflow_df.index.year.min()}-{ppl_hydro_inflow_df.index.year.max()} years available "
-            f"{start_year}-{end_year} years are requested be snapshots"
-        )
-
-    return ppl_hydro_daily_cut_inflow_df
+    return align_glofas_inflow_to_snapshots(ppl_hydro_inflow_df, snapshots)
 
 
 def transform_to_xr(inflow_df: pd.DataFrame) -> pd.DataFrame:
@@ -133,6 +265,8 @@ def transform_to_xr(inflow_df: pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
+    from add_electricity import load_powerplants
+
     if "snakemake" not in globals():
         # TODO Avoid excessive import
         from _helpers import mock_snakemake
