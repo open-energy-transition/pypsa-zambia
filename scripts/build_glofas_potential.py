@@ -33,6 +33,7 @@ import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
 from build_glofas_profile import resolve_glofas_locations
+from glofas_bias_correction import apply_discharge_bias_correction
 from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
@@ -48,6 +49,9 @@ def extract_inflow_df(
     # TODO Implement normalisation
     k: int = 1,
     grid_matching=None,
+    bias_correction=None,
+    correction_factors=None,
+    multiplier=1.0,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -91,6 +95,20 @@ def extract_inflow_df(
     ppl_hydro_inflow_df.columns.name = "plant"
 
     ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
+
+    if (bias_correction or {}).get("scaling_method", "none") != "none":
+        # Select factors using the day represented by GloFAS discharge.
+        # Preserve the existing potential-profile timestamp convention.
+        ppl_hydro_inflow_df.index -= pd.Timedelta(days=1)
+        ppl_hydro_inflow_df = apply_discharge_bias_correction(
+            ppl_hydro_inflow_df,
+            ppl_hydro_df,
+            bias_correction,
+            discharge_type="routed",
+            correction_factors=correction_factors,
+            multiplier=multiplier,
+        )
+        ppl_hydro_inflow_df.index += pd.Timedelta(days=1)
 
     # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
@@ -156,6 +174,9 @@ if __name__ == "__main__":
         ppl_df=ppls,
         glofas_xr=glofas_xr,
         grid_matching=snakemake.params.grid_matching,
+        bias_correction=snakemake.params.bias_correction,
+        correction_factors=str(snakemake.input.correction_factors) or None,
+        multiplier=snakemake.params.multiplier,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

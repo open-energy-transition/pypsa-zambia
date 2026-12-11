@@ -474,6 +474,8 @@ renewable:
         search_radius_km: 15.0
         area_tolerance: 0.20
         on_unmatched: nearest # nearest or raise
+      bias_correction:
+        scaling_method: none # none, annual or monthly (uses hydro.multiplier where correction factors are unavailable)
     cascading:
       enable: false
       topology:

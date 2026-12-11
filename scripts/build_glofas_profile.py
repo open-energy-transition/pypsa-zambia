@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
+from glofas_bias_correction import apply_discharge_bias_correction
 from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
@@ -398,6 +399,9 @@ def extract_inflow_df(
     glofas_xr: xr.Dataset,
     inflow_scaling: float,
     grid_matching=None,
+    bias_correction=None,
+    correction_factors=None,
+    multiplier=1.0,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -414,6 +418,15 @@ def extract_inflow_df(
 
     locations = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
     ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, locations)
+
+    ppl_hydro_inflow_df = apply_discharge_bias_correction(
+        ppl_hydro_inflow_df,
+        ppl_hydro_df,
+        bias_correction,
+        discharge_type="routed",
+        correction_factors=correction_factors,
+        multiplier=multiplier,
+    )
 
     # Allocate shared discharge before converting it to energy units.
     ppl_hydro_inflow_df = allocate_shared_hydraulic_inflow(
@@ -458,7 +471,9 @@ if __name__ == "__main__":
     configure_logging(snakemake)
 
     # Inflow to energy units: pho_water * g & W -> MW
-    inflow_scaling = (1e3 * 10.0) / 1e6 * snakemake.params.multiplier
+    inflow_scaling = (1e3 * 10.0) / 1e6
+    if snakemake.params.bias_correction.get("scaling_method", "none") == "none":
+        inflow_scaling *= snakemake.params.multiplier
 
     ppls = load_powerplants(snakemake.input.powerplants)
     glofas_xr = xr.open_dataset(snakemake.input.glofas)
@@ -469,6 +484,9 @@ if __name__ == "__main__":
         glofas_xr=glofas_xr,
         inflow_scaling=inflow_scaling,
         grid_matching=snakemake.params.grid_matching,
+        bias_correction=snakemake.params.bias_correction,
+        correction_factors=str(snakemake.input.correction_factors) or None,
+        multiplier=snakemake.params.multiplier,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

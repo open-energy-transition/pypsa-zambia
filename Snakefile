@@ -749,6 +749,23 @@ GLOFAS_GRID_MATCHING = (
 )
 
 
+GLOFAS_BIAS_CORRECTION = (
+    config["renewable"]["hydro"].get("glofas", {}).get("bias_correction", {})
+)
+
+
+def glofas_bias_correction_inputs():
+    method = GLOFAS_BIAS_CORRECTION.get("scaling_method", "none")
+
+    if method == "none":
+        return []
+
+    if method not in {"annual", "monthly"}:
+        raise ValueError(f"Unknown GloFAS scaling method: {method}")
+
+    return ["data/hydro/glofas_bias_correction.csv"]
+
+
 def glofas_matching_inputs():
     from pathlib import Path
 
@@ -776,11 +793,13 @@ rule build_glofas_profile:
     params:
         snapshots=config["snapshots"],
         grid_matching=GLOFAS_GRID_MATCHING,
+        bias_correction=GLOFAS_BIAS_CORRECTION,
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
         matching=lambda wildcards: glofas_matching_inputs(),
+        correction_factors=lambda wildcards: glofas_bias_correction_inputs(),
     output:
         profile="resources/" + RDIR + "renewable_profiles/profile_hydro_glofas.nc",
     log:
@@ -798,11 +817,13 @@ rule build_glofas_potential:
     params:
         snapshots=config["snapshots"],
         grid_matching=GLOFAS_GRID_MATCHING,
+        bias_correction=GLOFAS_BIAS_CORRECTION,
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
         matching=lambda wildcards: glofas_matching_inputs(),
+        correction_factors=lambda wildcards: glofas_bias_correction_inputs(),
     output:
         potential="resources/" + RDIR + "potential_hydro_glofas.nc",
         # potential="data/hydro_profiles/glofas_potential.nc",
@@ -945,6 +966,11 @@ if HYDRO_CASCADE.get("enable", False):
             powerplants="resources/" + RDIR + "powerplants.csv",
             hydrobasins=config["renewable"]["hydro"]["resource"]["hydrobasins"],
             topology=HYDRO_CASCADE_TOPOLOGY,
+            correction_factors=lambda wildcards: (
+                glofas_bias_correction_inputs()
+                if config["renewable"]["hydro"].get("source", "era5") == "custom"
+                else []
+            ),
             matching=lambda wildcards: (
                 glofas_matching_inputs()
                 if config["renewable"]["hydro"].get("source", "era5") == "custom"
