@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Left empty: the files are taken from the Sandbox record with --from-sandbox.
+files: []
+
+# Copy the record ID printed by --upload or --new-version here
+zenodo:
+  sandbox_record_id: "582000"
+  production_record_id:
+
+metadata:
+  title: "Zambia Total Electricity Exports"
+  description: |
+    <p>Total electricity exports of Zambia (GWh), extracted from the Statistical Bulletin of the Energy
+    Regulation Board (ERB) of Zambia. Used by PyPSA-Zambia to validate
+    the historical dispatch.</p>
+    <p>Users should refer to the original ERB publications for official use.</p>
+
+  creators:
+  - person_or_org:
+      name: "Energy Regulation Board - Zambia"
+      type: organizational

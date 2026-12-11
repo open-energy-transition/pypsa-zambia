@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Metadata shared by all PyPSA-Zambia datasets. zenodo_upload.py fills these
+# in for every upload; a field set in a dataset config replaces the default.
+# Everything can still be edited on the Zenodo site before publishing.
+# The publication date is set to the upload date when not given.
+
+metadata:
+  resource_type:
+    id: dataset
+
+  creators:
+  - person_or_org:
+      name: "Open Energy Transition"
+      type: organizational
+
+  publisher: "Zenodo"
+
+  version: "1.0"
+
+  keywords:
+  - energy system modelling
+  - PyPSA
+  - PyPSA-Zambia
+  - Zambia
+
+  rights:
+  - id: cc-by-4.0
+
+  related_identifiers:
+  - identifier: "https://github.com/open-energy-transition/pypsa-zambia"
+    scheme: url
+    relation_type:
+      id: issupplementto
+    resource_type:
+      id: software
+
+access:
+  record: public
+  files: public
