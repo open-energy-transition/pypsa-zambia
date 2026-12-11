@@ -474,6 +474,11 @@ renewable:
         search_radius_km: 15.0
         area_tolerance: 0.20
         on_unmatched: nearest # nearest or raise
+      bias_correction:
+        method: none # none, annual_scaling or monthly_scaling
+        factors_file:
+        on_missing: uncorrected # uncorrected, raise or fallback
+        fallback_factor: 1.0
     cascading:
       enable: false
       topology:

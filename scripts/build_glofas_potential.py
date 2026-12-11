@@ -33,6 +33,10 @@ import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
 from build_glofas_profile import resolve_glofas_locations
+from glofas_bias_correction import (
+    apply_discharge_bias_correction,
+    validate_bias_correction_multiplier,
+)
 from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
@@ -48,6 +52,7 @@ def extract_inflow_df(
     # TODO Implement normalisation
     k: int = 1,
     grid_matching=None,
+    bias_correction=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -91,6 +96,18 @@ def extract_inflow_df(
     ppl_hydro_inflow_df.columns.name = "plant"
 
     ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
+
+    if (bias_correction or {}).get("method", "none") != "none":
+        # Select factors using the day represented by GloFAS discharge.
+        # Preserve the existing potential-profile timestamp convention.
+        ppl_hydro_inflow_df.index -= pd.Timedelta(days=1)
+        ppl_hydro_inflow_df = apply_discharge_bias_correction(
+            ppl_hydro_inflow_df,
+            ppl_hydro_df,
+            bias_correction,
+            discharge_type="routed",
+        )
+        ppl_hydro_inflow_df.index += pd.Timedelta(days=1)
 
     # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
@@ -148,6 +165,11 @@ if __name__ == "__main__":
 
     configure_logging(snakemake)
 
+    validate_bias_correction_multiplier(
+        snakemake.params.bias_correction,
+        snakemake.params.multiplier,
+    )
+
     ppls = load_powerplants(snakemake.input.hydro_sites)
     glofas_xr = xr.open_dataset(snakemake.input.glofas)
 
@@ -156,6 +178,7 @@ if __name__ == "__main__":
         ppl_df=ppls,
         glofas_xr=glofas_xr,
         grid_matching=snakemake.params.grid_matching,
+        bias_correction=snakemake.params.bias_correction,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

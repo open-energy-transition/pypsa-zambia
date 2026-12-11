@@ -28,6 +28,10 @@ from build_glofas_profile import (
     resolve_glofas_locations,
 )
 from dask.distributed import Client
+from glofas_bias_correction import (
+    apply_discharge_bias_correction,
+    validate_bias_correction_multiplier,
+)
 from hydro_cascade import (
     load_hydro_powerplants,
     match_cascade_plants_to_powerplants,
@@ -372,8 +376,10 @@ def build_glofas_cascade_hydraulic_inflow(
     topology_path,
     multiplier: float = 1.0,
     grid_matching=None,
+    bias_correction=None,
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
+    validate_bias_correction_multiplier(bias_correction, multiplier)
     topology = pd.read_csv(topology_path)
     topology["upstream"] = topology["upstream"].astype(str).str.strip()
     topology["downstream"] = topology["downstream"].astype(str).str.strip()
@@ -399,6 +405,13 @@ def build_glofas_cascade_hydraulic_inflow(
     )
 
     hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
+
+    local_discharge = apply_discharge_bias_correction(
+        local_discharge,
+        cascade_powerplants,
+        bias_correction,
+        discharge_type="local",
+    )
 
     hydraulic_inflow = discharge_to_hydraulic_inflow(
         local_discharge,
@@ -427,6 +440,7 @@ def build_glofas_cascade_profile_file(
         topology_path=topology_path,
         multiplier=hydro_config.get("multiplier", 1.0),
         grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
+        bias_correction=hydro_config.get("glofas", {}).get("bias_correction"),
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)
