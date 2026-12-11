@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
+from hydro_utils import resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
@@ -334,7 +335,12 @@ def allocate_shared_hydraulic_inflow(
             continue
 
         capacities = group["p_nom"]
-        heights = group["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
+        try:
+            heights = resolve_hydraulic_heads(group, default=DEFAULT_DAMHEIGHT_M)
+        except ValueError as exc:
+            raise ValueError(
+                f"Inconsistent hydraulic heads for resource {resource_id!r}."
+            ) from exc
 
         if not np.isfinite(capacities).all() or (capacities <= 0).any():
             raise ValueError(
@@ -400,8 +406,11 @@ def extract_inflow_df(
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
 
-    # Height may be unknown especially for smaller reservoirs
-    ppl_height_m = ppl_hydro_df["damheight_m"].replace(0, DEFAULT_DAMHEIGHT_M)
+    # Hydraulic head may be unknown especially for smaller reservoirs
+    hydraulic_heads = resolve_hydraulic_heads(
+        ppl_hydro_df,
+        default=DEFAULT_DAMHEIGHT_M,
+    )
 
     locations = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
     ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, locations)
@@ -411,9 +420,9 @@ def extract_inflow_df(
         ppl_hydro_inflow_df, ppl_hydro_df
     )
 
-    # To get hydro potential inflow must be multiplied by height, g and a scaling factor
+    # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
     # TODO Get rid of a scaling factor
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(ppl_height_m, axis="columns")
+    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
     ppl_hydro_inflow_df = ppl_hydro_inflow_df * inflow_scaling
 
     return align_glofas_inflow_to_snapshots(ppl_hydro_inflow_df, snapshots)
