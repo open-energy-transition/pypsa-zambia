@@ -36,7 +36,12 @@ These factors constitute an in-sample calibration for 2023, not an independently
 
 Setting `hydro.multiplier` to 0.175 retains the previous calibration for plants without individual factors. This multiplier is not an independently validated hydrological correction.
 
-Reservoir-aware discharge extraction, hydraulic head uncertainty, evaporation and transboundary water allocation remain separate modelling considerations.
+[Reservoir-aware extraction](glofas_reservoir_aware.md) currently requires `scaling_method: none`.
+Existing correction factors were not calibrated against reservoir-aware
+inflows. Combining the two methods requires compatible calibration factors.
+
+Hydraulic head uncertainty, evaporation and transboundary water allocation
+remain separate modelling considerations.
 
 ### Cascading hydropower sensitivity analysis
 

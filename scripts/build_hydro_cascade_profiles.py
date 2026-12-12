@@ -24,7 +24,7 @@ from _helpers import configure_logging
 from atlite import hydro as hydrom
 from build_glofas_profile import (
     align_glofas_inflow_to_snapshots,
-    extract_glofas_discharge,
+    extract_glofas_inflow_outflow,
     resolve_glofas_locations,
 )
 from dask.distributed import Client
@@ -173,8 +173,17 @@ def build_local_cascade_discharge(
     discharge: pd.DataFrame,
     topology: pd.DataFrame,
     routing_hours: pd.Series,
+    upstream_outflow: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Remove routed upstream discharge from downstream cascade inflows."""
+    """Remove routed upstream outflow from downstream cascade inflows."""
+    if upstream_outflow is None:
+        upstream_outflow = discharge
+
+    if not upstream_outflow.index.equals(discharge.index):
+        raise ValueError("Inflow and outflow timestamps must match.")
+
+    if not upstream_outflow.columns.equals(discharge.columns):
+        raise ValueError("Inflow and outflow plant identifiers must match.")
     if len(discharge.index) < 2:
         raise ValueError("At least two discharge timesteps are required.")
 
@@ -198,7 +207,7 @@ def build_local_cascade_discharge(
 
         # Match atlite's cyclic time routing via xarray.DataArray.roll.
         routed_upstream = pd.Series(
-            np.roll(discharge[upstream].to_numpy(), lag_steps),
+            np.roll(upstream_outflow[upstream].to_numpy(), lag_steps),
             index=discharge.index,
         )
 
@@ -375,6 +384,7 @@ def build_glofas_cascade_hydraulic_inflow(
     grid_matching=None,
     bias_correction=None,
     correction_factors=None,
+    reservoir_maps=None,
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
     topology = pd.read_csv(topology_path)
@@ -393,12 +403,15 @@ def build_glofas_cascade_hydraulic_inflow(
 
     locations = resolve_glofas_locations(glofas, cascade_powerplants, grid_matching)
     warn_shared_glofas_cells(glofas, locations, topology)
-    discharge = extract_glofas_discharge(glofas, locations)
+    discharge, outflow = extract_glofas_inflow_outflow(
+        glofas, locations, reservoir_maps, grid_matching
+    )
 
     local_discharge = build_local_cascade_discharge(
         discharge,
         topology,
         routing_hours,
+        upstream_outflow=outflow,
     )
 
     hydraulic_heads = resolve_hydraulic_heads(cascade_powerplants)
@@ -433,6 +446,7 @@ def build_glofas_cascade_profile_file(
     snapshots,
     output_path,
     correction_factors=None,
+    reservoir_maps=None,
 ):
     """Build and write cascade hydraulic inflow profiles from GloFAS."""
     hydro_powerplants = load_hydro_powerplants(powerplants_path)
@@ -446,6 +460,7 @@ def build_glofas_cascade_profile_file(
         grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
         bias_correction=hydro_config.get("glofas", {}).get("bias_correction"),
         correction_factors=correction_factors,
+        reservoir_maps=reservoir_maps,
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)
@@ -553,6 +568,7 @@ def build_hydro_cascade_profile_file(
     snapshots=None,
     nprocesses=1,
     correction_factors=None,
+    reservoir_maps=None,
 ):
     """Build a cascade inflow profile using the configured hydrological source."""
     source = hydro_config.get("source", "era5")
@@ -571,6 +587,7 @@ def build_hydro_cascade_profile_file(
             snapshots=snapshots,
             output_path=output_path,
             correction_factors=correction_factors,
+            reservoir_maps=reservoir_maps,
         )
         return
 
@@ -609,4 +626,5 @@ if __name__ == "__main__":
         snapshots=snakemake.config["snapshots"],
         nprocesses=int(snakemake.threads),
         correction_factors=str(snakemake.input.correction_factors) or None,
+        reservoir_maps=list(snakemake.input.reservoir_maps),
     )

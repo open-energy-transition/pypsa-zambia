@@ -271,6 +271,88 @@ def extract_glofas_discharge(
     return discharge
 
 
+def extract_reservoir_aware_discharge(
+    glofas,
+    locations,
+    drainage,
+    reservoirs,
+    upstream_area,
+    area_tolerance=0.20,
+):
+    """Return separate reservoir inflow and routed outflow profiles."""
+    from glofas_reservoirs import resolve_reservoir_cells
+
+    matches = resolve_reservoir_cells(
+        glofas,
+        locations,
+        drainage,
+        reservoirs,
+        upstream_area,
+        area_tolerance=area_tolerance,
+    )
+
+    inflow = extract_glofas_discharge(glofas, locations)
+    outflow = inflow.copy()
+
+    for plant, match in matches.items():
+        cells = pd.DataFrame(
+            [match["outlet"], *match["inlets"]],
+            columns=["lat", "lon"],
+        )
+
+        for coordinate, column in [("latitude", "lat"), ("longitude", "lon")]:
+            indices = glofas.indexes[coordinate].get_indexer(
+                cells[column], method="nearest", tolerance=1e-6
+            )
+            if (indices < 0).any():
+                raise ValueError(
+                    f"Reservoir {match['reservoir_id']} extends outside "
+                    "the GloFAS cutout or uses an incompatible grid."
+                )
+
+        discharge = extract_glofas_discharge(glofas, cells)
+
+        if not np.isfinite(discharge.to_numpy()).all() or (discharge < 0).any().any():
+            raise ValueError(f"Invalid discharge for reservoir {match['reservoir_id']}")
+
+        outflow[plant] = discharge.iloc[:, 0]
+        inflow[plant] = discharge.iloc[:, 1:].sum(axis=1)
+
+        logger.info(
+            "Matched plant %s to reservoir %s with %d inlet cells.",
+            plant,
+            match["reservoir_id"],
+            len(match["inlets"]),
+        )
+
+    return inflow, outflow
+
+
+def extract_glofas_inflow_outflow(
+    glofas, locations, reservoir_maps=None, grid_matching=None
+):
+    """Extract inflow and outflow using the configured reservoir representation."""
+    if not reservoir_maps:
+        discharge = extract_glofas_discharge(glofas, locations)
+        return discharge, discharge
+
+    drainage, reservoirs, upstream_area = reservoir_maps
+
+    with (
+        xr.open_dataset(drainage) as ldd,
+        xr.open_dataset(reservoirs) as res,
+        xr.open_dataset(upstream_area) as area,
+    ):
+        return extract_reservoir_aware_discharge(
+            glofas,
+            locations,
+            ldd.ldd,
+            res.res,
+            area.uparea,
+            area_tolerance=(grid_matching or {}).get("area_tolerance", 0.20),
+        )
+
+
 def align_glofas_inflow_to_snapshots(
     inflow: pd.DataFrame,
     snapshots: dict,
@@ -402,6 +484,7 @@ def extract_inflow_df(
     bias_correction=None,
     correction_factors=None,
     multiplier=1.0,
+    reservoir_maps=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -417,7 +500,9 @@ def extract_inflow_df(
     )
 
     locations = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
-    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, locations)
+    ppl_hydro_inflow_df, _ = extract_glofas_inflow_outflow(
+        glofas_xr, locations, reservoir_maps, grid_matching
+    )
 
     ppl_hydro_inflow_df = apply_discharge_bias_correction(
         ppl_hydro_inflow_df,
@@ -486,6 +571,7 @@ if __name__ == "__main__":
         grid_matching=snakemake.params.grid_matching,
         bias_correction=snakemake.params.bias_correction,
         correction_factors=str(snakemake.input.correction_factors) or None,
+        reservoir_maps=list(snakemake.input.reservoir_maps),
         multiplier=snakemake.params.multiplier,
     )
 

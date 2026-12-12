@@ -32,7 +32,7 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
-from build_glofas_profile import resolve_glofas_locations
+from build_glofas_profile import extract_glofas_inflow_outflow, resolve_glofas_locations
 from glofas_bias_correction import apply_discharge_bias_correction
 from hydro_utils import resolve_hydraulic_heads
 
@@ -52,49 +52,28 @@ def extract_inflow_df(
     bias_correction=None,
     correction_factors=None,
     multiplier=1.0,
+    reservoir_maps=None,
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
     """
-    glofas_copy_xr = glofas_xr.copy(deep=True)
-
     # TODO Account for the case when there is no hydro generation
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
     ppl_hydro_df = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
 
-    ppl_hydro_lat = xr.DataArray(
-        ppl_hydro_df["lat"].to_numpy(),
-        dims="plant",
-        coords={"plant": ppl_hydro_df.index},
-    )
-
-    ppl_hydro_lon = xr.DataArray(
-        ppl_hydro_df["lon"].to_numpy(),
-        dims="plant",
-        coords={"plant": ppl_hydro_df.index},
-    )
     # Hydraulic head may be unknown especially for smaller reservoirs
     hydraulic_heads = resolve_hydraulic_heads(
         ppl_hydro_df,
         default=DEFAULT_DAMHEIGHT_M,
     )
 
-    # TODO Average by a few cells instead taking only the nearest one
-    ppl_hydro_inflow_df = (
-        glofas_copy_xr["dis24"]
-        .sel(
-            latitude=ppl_hydro_lat,
-            longitude=ppl_hydro_lon,
-            method="nearest",
-        )
-        .to_pandas()
+    ppl_hydro_inflow_df, _ = extract_glofas_inflow_outflow(
+        glofas_xr, ppl_hydro_df, reservoir_maps, grid_matching
     )
 
-    ppl_hydro_inflow_df.index.name = "time"
-    ppl_hydro_inflow_df.columns.name = "plant"
-
-    ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
+    # Preserve the legacy potential-profile timestamp convention.
+    ppl_hydro_inflow_df.index += pd.Timedelta(days=1)
 
     if (bias_correction or {}).get("scaling_method", "none") != "none":
         # Select factors using the day represented by GloFAS discharge.
@@ -176,6 +155,7 @@ if __name__ == "__main__":
         grid_matching=snakemake.params.grid_matching,
         bias_correction=snakemake.params.bias_correction,
         correction_factors=str(snakemake.input.correction_factors) or None,
+        reservoir_maps=list(snakemake.input.reservoir_maps),
         multiplier=snakemake.params.multiplier,
     )
 
