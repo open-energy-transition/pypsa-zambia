@@ -17,7 +17,7 @@ normalization,--,dict,"When specified, it describes how to normalize hydro time 
 multiplier,--,float,"Multiplier factor of the rescaling process (default 1.0)"
 hydro_min_inflow_pu,hours,float,"Minimum energy-to-capacity ratio used to classify hydropower plants with missing technology information: values above this threshold are treated as reservoir plants, while smaller values are classified as run-of-river."
 
-glofas,--,dict,GloFAS-specific settings.
+glofas,--,dict,GloFAS-specific settings including optional reservoir-aware inflow extraction.
 -- grid_matching,--,dict,Hydrological grid-cell selection settings.
 ---- method,--,"nearest, catchment_area",Select the nearest geographic cell or the nearest cell with a compatible upstream catchment area. Default: nearest.
 ---- upstream_area,m2,path,User-provided GloFAS upstream area NetCDF containing uparea on the discharge grid.

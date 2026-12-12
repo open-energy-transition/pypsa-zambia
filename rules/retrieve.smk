@@ -459,6 +459,74 @@ if (ZM_BIOMASS := dataset_version("zm-biomass", config))["source"] in [
             copyfile(str(input["url"]), output[0])
 
 
+GLOFAS_V4_STATIC_MAPS_URL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/LISFLOOD_static_and_parameter_maps_for_GloFAS/v1.1.1_OS-LISFLOOD-v4.x"
+
+
+rule retrieve_glofas_v4_ldd:
+    input:
+        source=http_storage(
+            GLOFAS_V4_STATIC_MAPS_URL
+            + "/Catchments_morphology_and_river_network/ldd_repaired.nc",
+            keep_local=True,
+        ),
+    output:
+        "cutouts/hydro/ldd_glofas_v4_0.nc",
+    log:
+        f"logs/{RDIR}retrieve_glofas_v4_ldd.log",
+    run:
+        import xarray as xr
+
+        with xr.open_dataset(str(input.source)) as ds:
+            ds = ds.rename(
+                {
+                    "Band1": "ldd",
+                    "lat": "latitude",
+                    "lon": "longitude",
+                }
+            )
+            ds.to_netcdf(output[0])
+
+
+rule retrieve_glofas_v4_uparea:
+    input:
+        source=http_storage(
+            GLOFAS_V4_STATIC_MAPS_URL
+            + "/Catchments_morphology_and_river_network/upArea_repaired.nc",
+            keep_local=True,
+        ),
+    output:
+        "cutouts/hydro/uparea_glofas_v4_0.nc",
+    log:
+        f"logs/{RDIR}retrieve_glofas_v4_uparea.log",
+    run:
+        import xarray as xr
+
+        with xr.open_dataset(str(input.source)) as ds:
+            ds = ds.rename(
+                {
+                    "Band1": "uparea",
+                    "lat": "latitude",
+                    "lon": "longitude",
+                }
+            )
+            ds.to_netcdf(output[0])
+
+
+rule retrieve_glofas_v4_reservoirs:
+    input:
+        source=http_storage(
+            GLOFAS_V4_STATIC_MAPS_URL
+            + "/Lakes_Reservoirs_ID_tables/20220802_reservoirs_Global_03min.nc",
+            keep_local=True,
+        ),
+    output:
+        "cutouts/hydro/reservoirs_glofas_v4_0.nc",
+    log:
+        f"logs/{RDIR}retrieve_glofas_v4_reservoirs.log",
+    run:
+        copy2(str(input.source), output[0])
+
+
 if (INFLOW_GLOFAS := dataset_version("inflow-glofas", config))["source"] in [
     "primary",
     "tutorial",
