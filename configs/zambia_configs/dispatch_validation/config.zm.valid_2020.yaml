@@ -14,6 +14,7 @@ snapshots:
   inclusive: left   # end is not inclusive
 
 scenario:
+  planning_horizons: [2020]
   simpl: ['']
   ll: [v1.0]
   clusters: ['10']
@@ -41,8 +42,6 @@ load_options:
   weather_year: 2020
   scale: 1.21
 
-costs:
-  year: 2020
 
 validation:
   interconnectors:
