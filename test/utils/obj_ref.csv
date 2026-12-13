@@ -14,5 +14,5 @@ test,elec_s_6_ec_lcopt_Co2L-4H_2030_m2_python.log,1641410106.00
 test,elec_s_6_ec_lcopt_Co2L-4H_2030_m3_python.log,506083786.00
 test,elec_s_6_ec_lcopt_Co2L-4H_2030_m4_python.log,418204527.50
 test,elec_s_6_ec_lcopt_Co2L-4H_2030_python.log,1963000610.00
-test_upstream,elec_s_6_ec_lv1.0_Co2L-4H_2025_python.log,5050741131000.0
-zm_dispatch,elec_s_10_ec_lv1.0_Co2L-3h_2025_python.log,445269089531.85065
+test_upstream,elec_s_6_ec_lv1.0_Co2L-4H_2025_python.log,919594144300.0
+zm_dispatch,elec_s_10_ec_lv1.0_Co2L-3h_2025_python.log,375961659353.4748
