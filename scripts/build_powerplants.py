@@ -142,6 +142,16 @@ Optional columns:
   the same value. For example, Kariba North Bank and its extension can
   both use ``kariba_north_bank``.
 
+- ``hydraulic_head_m``: effective hydraulic head in metres, distinct
+  from the structural dam height. Lowercase snake_case is recommended
+  for this attribute. When provided, this value takes
+  precedence over ``DamHeight_m`` in hydro inflow calculations and
+  cascade energy conversion ratios. Missing values fall back to
+  ``DamHeight_m`` for backward compatibility. Standard GloFAS
+  preprocessing uses a default of 5 m for missing or zero legacy
+  heights, whereas cascade plants require a valid positive head.
+  Explicitly supplied invalid hydraulic heads raise an error.
+
 Considerations for column values:
 
 - ``Fueltype`` should use the corresponding powerplantmatching fuel category, such as ``Natural Gas``.
