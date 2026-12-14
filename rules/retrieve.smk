@@ -2,13 +2,11 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-import os
-import requests
-from datetime import datetime
-from dateutil.relativedelta import relativedelta
-from shutil import move, unpack_archive, rmtree, copy2
-from zipfile import ZipFile
-from scripts._common import dataset_version
+from retrieve_databundle_light import (
+    datafiles_retrivedatabundle,
+    get_best_bundles_in_snakemake,
+    get_databundle_categories,
+)
 
 country_data = config["costs"].get("country_specific_data", "")
 countries = config.get("countries", [])
@@ -24,538 +22,226 @@ else:
     cost_directory = ""
 
 
-if (HYDROBASINS_DATASET := dataset_version("hydrobasins", config))["source"] in [
-    "build"
-]:
+retrieve_databundle = config["enable"].get("retrieve_databundle", True)
+automatic_emissions = config["co2"]["automatic_emission"]["enable"]
 
-    """
-    Rules to download and unzip the data for hydrobasins from HydroBASINS database
-    available via https://www.hydrosheds.org/products/hydrobasins
+if retrieve_databundle or automatic_emissions:
 
-    We are using data from the HydroSHEDS version 1 database
-    which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license.
-    WWF has not evaluated our data pipeline and therefore gives no warranty regarding its
-    accuracy, completeness, currency or suitability for any particular purpose.
-    Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property
-    rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006),
-    UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty
-    and the British Crown and are used under license. The HydroSHEDS v1 database and
-    more information are available at https://www.hydrosheds.org.
-    """
-    suffixes: list = HYDROBASINS_DATASET["region"].split(" ")
-    level = config["renewable"]["hydro"]["hydrobasins_level"]
-
-    topology_generation = (
-        config["renewable"]["hydro"].get("cascading", {}).get("topology_generation", {})
+    # Collect all databundle categories, except cutouts that are treated separately
+    databundle_categories = get_databundle_categories(
+        config["databundles"],
+        exclude_categories=["natura", "hydrobasins", "cutouts", "irena"],
     )
 
-    def get_hydrobasins(input, output):
-        """Merge the hydrobasins files into a single shapefile
+    # Zambia uses versioned retrieval rules for its main datasets.
+    # Keep upstream EDGAR retrieval available for automatic emission limits.
+    if config["countries"][0] == "ZM" or not retrieve_databundle:
+        databundle_categories = [
+            category
+            for category in databundle_categories
+            if category == "co2emissions" and automatic_emissions
+        ]
 
-        Arguments
-        ---------
-        input : list
-            List of input files to merge
-        output : dict
-            Dictionary of output files to write the merged shapefile
-        """
+    # get the best bundles for each category
+    bundle_dict = {
+        category: get_best_bundles_in_snakemake(config, include_categories=[category])
+        for category in databundle_categories
+    }
 
-        import geopandas as gpd
-        import pandas as pd
+    # List selected bundles for each category
+    print("\n====================================================")
+    print("Selected bundles for each category:")
+    for category, bundles in bundle_dict.items():
+        if len(bundles) >= 1:
+            print(f"\t{category}: {bundles}")
+    print("====================================================\n")
 
-        gpdf_list = []
-        logger.info(f"Merging hydrobasins files into: {output}")
-        for f_name in input:
-            if f_name.endswith(".shp"):
-                logger.info(f"Reading hydrobasins file: {f_name}")
-                gpdf_list.append(gpd.read_file(f_name))
+    for category, bundles in bundle_dict.items():
+        output_files = datafiles_retrivedatabundle(config, bundles)
+        contains_landcover = any([f for f in output_files if "landcover" in f])
 
-        merged = gpd.GeoDataFrame(pd.concat(gpdf_list)).drop_duplicates(
-            subset="HYBAS_ID", ignore_index=True
-        )
-        merged.to_file(str(output["shp"]), driver="ESRI Shapefile")
+        if not bundles:
+            continue
 
-    rule retrieve_hydrobasins:
-        message:
-            "Retrieving hydrobasins dataset for {wildcards.suffix}"
-        input:
-            hydro_zip=storage.http(
-                f"https://{HYDROBASINS_DATASET['url'].removeprefix('https://').removeprefix('http://')}"
-                + "/hybas_{suffix}_lev01-12_v1c.zip",
-                keep_local=True,
-            ),
-        output:
-            unzip=directory(
-                f"{HYDROBASINS_DATASET['folder']}" + "/hybas_{suffix}_lev01-12_v1c"
-            ),
-            shp=multiext(
-                f"{HYDROBASINS_DATASET['folder']}"
-                + "/hybas_{suffix}_lev01-12_v1c"
-                + "/hybas_{suffix}_"
-                + f"lev{level:02d}_v1c",
-                ".dbf",
-                ".prj",
-                ".sbn",
-                ".sbx",
-                ".shp",
-                ".shp.xml",
-                ".shx",
-            ),
-        run:
-            unpack_archive(str(input["hydro_zip"]), output["unzip"])
-
-    rule create_hydrobasins_world:
-        message:
-            "Aggregate hydrobasins into single dataset"
-        input:
-            expand(
-                f"{HYDROBASINS_DATASET['folder']}"
-                + "/hybas_{suffix}_lev01-12_v1c"
-                + "/hybas_{suffix}_"
-                + f"lev{level:02d}_v1c"
-                + "{ext}",
-                suffix=suffixes,
-                ext=[".dbf", ".prj", ".shp", ".shx"],
-            ),
-        output:
-            shp="data/hydrobasins/hybas_world.shp",
-            other=multiext(
-                "data/hydrobasins/hybas_world", ".cpg", ".dbf", ".prj", ".shx"
-            ),
-        run:
-            get_hydrobasins(input, output)
-
-    if topology_generation.get("enable", False):
-        topology_level = int(topology_generation.get("hydrobasins_level", level))
-        if not 1 <= topology_level <= 12:
-            raise ValueError(
-                "renewable.hydro.cascading.topology_generation."
-                "hydrobasins_level must be between 1 and 12."
-            )
-        topology_hydrobasins_manifest = (
-            "data/hydrobasins/"
-            f"hybas_cascade_topology_lev{topology_level:02d}.txt"
-        )
-
-        rule prepare_hydrobasins_cascade_topology:
-            message:
-                "Prepare HydroBASINS inputs for cascade topology generation"
-            input:
-                unpacked=expand(
-                    f"{HYDROBASINS_DATASET['folder']}"
-                    + "/hybas_{suffix}_lev01-12_v1c",
-                    suffix=suffixes,
-                ),
+        rule:
+            name:
+                f"retrieve_databundle_{category}"
+            params:
+                tutorial=config["tutorial"],
+                bundles_to_download=bundles,
+                hydrobasins_level=config["renewable"]["hydro"]["hydrobasins_level"],
             output:
-                manifest=topology_hydrobasins_manifest,
-            run:
-                topology_files = [
-                    f"{HYDROBASINS_DATASET['folder']}"
-                    + f"/hybas_{suffix}_lev01-12_v1c"
-                    + f"/hybas_{suffix}_lev{topology_level:02d}_v1c.shp"
-                    for suffix in suffixes
-                ]
-                missing = [
-                    file for file in topology_files if not os.path.exists(file)
-                ]
-                if missing:
-                    raise FileNotFoundError(
-                        "Missing HydroBASINS files for cascade topology "
-                        f"level {topology_level}: {missing}"
-                    )
-                with open(output.manifest, "w") as file:
-                    file.write("\n".join(topology_files) + "\n")
+                expand("{file}", file=output_files),
+                branch(contains_landcover, directory("data/landcover")),
+            log:
+                "logs/" + RDIR + f"retrieve_databundle_{category}.log",
+            benchmark:
+                "benchmarks/" + RDIR + f"retrieve_databundle_{category}"
+            script:
+                "../scripts/retrieve_databundle_light.py"
 
 
-if (IRENA_DATASET := dataset_version("irena", config))["source"] in ["primary"]:
+if config["enable"].get("download_global_buildings", True):
 
-    rule retrieve_irena_statistics:
-        message:
-            "Retrieving IRENA energy statistics dataset"
-        input:
-            irena_xlsx=storage.http(ensure_https(IRENA_DATASET["url"]), keep_local=True),
+    rule download_global_buildings:
+        params:
+            crs=config["crs"],
         output:
-            irena_xlsx_local=f"data/IRENA_Statistics_Extract_2025H2.xlsx",
-        run:
-            copy2(str(input["irena_xlsx"]), output["irena_xlsx_local"])
+            "data/global_buildings/{country}_global_buildings_raw.parquet",
+        script:
+            "../scripts/download_global_buildings.py"
 
 
-if (LANDCOVER_DATASET := dataset_version("landcover", config))["source"] in ["primary"]:
+if config["enable"].get("download_osm_data", True):
 
-    folder = LANDCOVER_DATASET["folder"]
-    version = LANDCOVER_DATASET["version"]
-
-    rule retrieve_landcover:
-        message:
-            "Retrieving landcover dataset"
-        input:
-            landcover_zip=storage.http(
-                ensure_https(LANDCOVER_DATASET["url"]), keep_local=True
-            ),
+    rule download_osm_data:
+        params:
+            countries=config["countries"],
         output:
-            unzip=directory(f"{folder}"),
-            zips=expand(
-                f"{folder}/WDPA_{version}" + "_Public_shp_{index}.zip", index=[0, 1, 2]
-            ),
-        run:
-            unpack_archive(str(input["landcover_zip"]), output["unzip"])
-
-    rule unpack_landcover_zips:
-        input:
-            zip=f"{folder}/WDPA_{version}" + "_Public_shp_{index}.zip",
-        output:
-            dir=directory(
-                f"data/landcover/world_protected_areas/WDPA_{version}"
-                + "_Public_shp_{index}"
-            ),
-            shp=f"data/landcover/world_protected_areas/WDPA_{version}"
-            + "_Public_shp_{index}/WDPA_"
-            + f"{version}_Public_shp-points.shp",
-        run:
-            unpack_archive(str(input["zip"]), output["dir"])
-
-    rule target_landcover:
-        input:
-            expand(
-                f"data/landcover/world_protected_areas/WDPA_{version}_"
-                + "Public_shp_{index}"
-                + f"/WDPA_{version}_Public_shp-points.shp",
-                index=[0, 1, 2],
-            ),
+            cables="resources/" + RDIR + "osm/raw/all_raw_cables.geojson",
+            generators="resources/" + RDIR + "osm/raw/all_raw_generators.geojson",
+            generators_csv="resources/" + RDIR + "osm/raw/all_raw_generators.csv",
+            lines="resources/" + RDIR + "osm/raw/all_raw_lines.geojson",
+            substations="resources/" + RDIR + "osm/raw/all_raw_substations.geojson",
+        log:
+            "logs/" + RDIR + "download_osm_data.log",
+        benchmark:
+            "benchmarks/" + RDIR + "download_osm_data"
+        script:
+            "../scripts/download_osm_data.py"
 
 
-# Fallback for configs that do not declare a custom-powerplants version:
-# record 514032 is the legacy Zambia powerplants dataset
-_custom_ppl_url = (
-    dataset_version("custom-powerplants", config)["url"]
-    if "custom-powerplants" in config.get("data", {})
-    else "https://sandbox.zenodo.org/records/514032/files/custom_powerplants.csv"
-)
+if config["enable"].get("retrieve_cutout", False) and (config["countries"][0] != "ZM"):
 
-
-rule download_custom_powerplants:
-    input:
-        url=storage.cached_http(
-            ensure_https(_custom_ppl_url),
-            keep_local=True,
-        ),
-    output:
-        "data/custom_powerplants.csv",
-    log:
-        "logs/download_custom_powerplants.log",
-    run:
-        copyfile(str(input["url"]), output[0])
-
-
-rule download_interconnection_data:
-    input:
-        substations=storage.cached_http(
-            "https://sandbox.zenodo.org/records/471583/files/zm_substations.csv",
-            keep_local=True,
-        ),
-        links=storage.cached_http(
-            "https://sandbox.zenodo.org/records/471583/files/sapp_links.csv",
-            keep_local=True,
-        ),
-        countries=storage.cached_http(
-            "https://sandbox.zenodo.org/records/565480/files/sapp_countries.csv",
-            keep_local=True,
-        ),
-    output:
-        substations="data/zm_substations.csv",
-        links="data/sapp_links.csv",
-        countries="data/sapp_countries.csv",
-    log:
-        "logs/download_interconnection_data.log",
-    run:
-        copyfile(str(input["substations"]), output["substations"])
-        copyfile(str(input["links"]), output["links"])
-        copyfile(str(input["countries"]), output["countries"])
-
-
-# Legacy placeholder for retrieving custom line types from an external source.
-# Kept for reference until configurable external custom LineType sources are supported.
-#
-# rule download_line_types:
-#     input:
-#         url=storage.http(
-#             "https://sandbox.zenodo.org/records/473405/files/pypsa_line_types%20%281%29.csv",
-#             keep_local=True,
-#         ),
-#     output:
-#         "data/line_types.csv",
-#     log:
-#         "logs/download_line_types.log",
-#     run:
-#         copyfile(str(input["url"]), output[0])
-#
-#
-rule retrieve_mining_data:
-    input:
-        provincial_demand=storage.cached_http(
-            "https://sandbox.zenodo.org/records/495635/files/zambia_provincial_mining_demand.csv",
-            keep_local=True,
-        ),
-        mining_polygons=storage.cached_http(
-            "https://sandbox.zenodo.org/records/495635/files/zambia_pangaea_mining_polygons.csv",
-            keep_local=True,
-        ),
-    output:
-        provincial_demand="data/mining/zambia_provincial_mining_demand.csv",
-        mining_polygons="data/mining/zambia_pangaea_mining_polygons.csv",
-    log:
-        "logs/retrieve_mining_data.log",
-    run:
-        import os
-
-        os.makedirs("data/mining", exist_ok=True)
-        copyfile(str(input["provincial_demand"]), output["provincial_demand"])
-        copyfile(str(input["mining_polygons"]), output["mining_polygons"])
-
-
-rule retrieve_ipp_generation:
-    input:
-        url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573456/files/Electricity%20generation%20from%20independent%20power%20producers%20%28GWh%29%202013-2025.csv",
-            keep_local=True,
-        ),
-    output:
-        "data/validation/ipp_generation.csv",
-    log:
-        "logs/retrieve_ipp_generation.log",
-    run:
-        import os
-
-        os.makedirs("data/validation", exist_ok=True)
-        copyfile(str(input["url"]), output[0])
-
-
-rule retrieve_zesco_diesel_generation:
-    input:
-        url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573462/files/Electricity%20generation%20from%20ZESCO%27s%20Diesel%20power%20plants%20%28GWh%29%202013-2025.csv",
-            keep_local=True,
-        ),
-    output:
-        "data/validation/zesco_diesel_generation.csv",
-    log:
-        "logs/retrieve_zesco_diesel_generation.log",
-    run:
-        import os
-
-        os.makedirs("data/validation", exist_ok=True)
-        copyfile(str(input["url"]), output[0])
-
-
-rule retrieve_zesco_large_hydro_generation:
-    input:
-        url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573493/files/Electricity%20generation%20from%20ZESCO%27s%20large%20hydro%20power%20plants%20%28GWh%29%202013-2025.csv",
-            keep_local=True,
-        ),
-    output:
-        "data/validation/zesco_large_hydro_generation.csv",
-    log:
-        "logs/retrieve_zesco_large_hydro_generation.log",
-    run:
-        import os
-
-        os.makedirs("data/validation", exist_ok=True)
-        copyfile(str(input["url"]), output[0])
-
-
-rule retrieve_zesco_mini_hydro_generation:
-    input:
-        url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573503/files/Electricity%20generation%20from%20ZESCO%27s%20mini-%20hydro%20power%20plants%20%28GWh%29%202013-2025.csv",
-            keep_local=True,
-        ),
-    output:
-        "data/validation/zesco_mini_hydro_generation.csv",
-    log:
-        "logs/retrieve_zesco_mini_hydro_generation.log",
-    run:
-        import os
-
-        os.makedirs("data/validation", exist_ok=True)
-        copyfile(str(input["url"]), output[0])
-
-
-if (NATURA_EARTH_DATASET := dataset_version("natura_earth", config))["source"] in [
-    "primary",
-    "tutorial",
-    "archive",
-]:
-
-    source = NATURA_EARTH_DATASET["source"]
-
-    rule retrieve_natura_earth:
-        message:
-            "Retrieving Natura Earth dataset for {source}"
-        input:
-            natura_zip=http_storage(
-                NATURA_EARTH_DATASET["url"],
-                keep_local=True,
-            ),
-        output:
-            unzip=directory(f"data/natura_earth/{source}"),
-            tiff=f"data/natura_earth/{source}" + "/natura.tiff",
-            shp=f"data/natura/natura.tiff",
-        run:
-            unpack_archive(str(input["natura_zip"]), output["unzip"])
-            copy2(os.path.join(output["tiff"]), output["shp"])
-
-
-if config["enable"].get("retrieve_cutout", False) and (
-    (ERA5_CUTOUT := dataset_version("cutout-era5", config))["source"]
-    in [
-        "primary",
-        "tutorial",
-    ]
-):
-    year = int(float(ERA5_CUTOUT["year"]))
-    region = ERA5_CUTOUT["region"]
-
-    cutout_output_fl = (
-        f"{region}-{year}-tutorial-era5.nc"
-        if ERA5_CUTOUT["source"] == "tutorial"
-        else f"cutout-{year}-era5.nc"
+    cutout_to_download = get_best_bundles_in_snakemake(
+        config, include_categories=["cutouts"]
     )
 
-    rule retrieve_era5_cutout:
-        message:
-            f"Retrieving ERA5 cutout for region {region} ({year})"
+    print("Cutout to download: ", cutout_to_download)
+
+    rule retrieve_cutout:
+        params:
+            tutorial=config["tutorial"],
+            bundles_to_download=cutout_to_download,
+            hydrobasins_level=[],
         input:
-            cutout=http_storage(
-                ERA5_CUTOUT["url"],
-                keep_local=True,
-            ),
+            check=terminate_if_cutout_exists,
+            onshore_shapes="resources/" + RDIR + "shapes/country_shapes.geojson",
+            offshore_shapes="resources/" + RDIR + "shapes/offshore_shapes.geojson",
         output:
-            f"cutouts/{CDIR}{cutout_output_fl}",
+            "cutouts/" + CDIR + "{cutout}.nc",
         log:
-            f"logs/{RDIR}retrieve_era5_cutout.log",
+            "logs/" + RDIR + "retrieve_cutout/{cutout}.log",
         benchmark:
-            f"benchmarks/{RDIR}retrieve_era5_cutout"
-        run:
-            copy2(str(input[0]), output[0])
+            "benchmarks/" + RDIR + "retrieve_cutout_{cutout}"
+        script:
+            "../scripts/retrieve_databundle_light.py"
 
 
-if (ZM_BIOMASS := dataset_version("zm-biomass", config))["source"] in [
-    "primary",
-    "tutorial",
-]:
+if config["enable"].get("retrieve_cost_data", True):
 
-    rule download_biomass_data:
+    rule retrieve_cost_data:
+        params:
+            version=config["costs"]["technology_data_version"],
         input:
-            url=storage.cached_http(
-                "https://sandbox.zenodo.org/records/505798/files/biomass.geojson",
+            storage.http(
+                f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/outputs/{cost_directory}"
+                + "costs_{planning_horizons}.csv",
                 keep_local=True,
             ),
         output:
-            "data/biomass.geojson",
+            costs="resources/" + RDIR + "costs_{planning_horizons}.csv",
         log:
-            "logs/download_biomass_data.log",
+            "logs/" + RDIR + "retrieve_cost_data_{planning_horizons}.log",
+        resources:
+            mem_mb=5000,
         run:
-            copyfile(str(input["url"]), output[0])
+            move(input[0], output[0])
 
 
-if (INFLOW_GLOFAS := dataset_version("inflow-glofas", config))["source"] in [
-    "primary",
-    "tutorial",
-]:
-    year = int(float(INFLOW_GLOFAS["year"]))
-    region = INFLOW_GLOFAS["region"]
-
-    rule retrieve_inflow_glofas:
-        message:
-            f"Retrieving GloFAS dataset for region {region} ({year})"
-        input:
-            cutout=http_storage(
-                INFLOW_GLOFAS["url"],
-                keep_local=True,
-            ),
-        output:
-            f"cutouts/hydro/{region}-{year}-glofas.nc",
-        log:
-            f"logs/{RDIR}retrieve_inflow_glofas.log",
-        benchmark:
-            f"benchmarks/{RDIR}retrieve_inflow_glofas"
-        run:
-            copy2(str(input[0]), output[0])
-
-
-if (BUNDLE_DATA := dataset_version("bundle_data", config))["source"] in [
-    "primary",
-    "tutorial",
-] and (config["countries"][0] == "ZM"):
-    """
-      bundle_data_earth:
-    countries: [Earth]
-    category: common
-    destination: "data"
-    urls:
-      zenodo: https://sandbox.zenodo.org/records/323567/files/bundle_data_earth.zip?download=1
-      gdrive: https://drive.google.com/file/d/1P4uMY464lgcp--8fAEYIJbKeNmHdg1Re/view?usp=drive_link
+rule retrieve_potash_data:
+    input:
+        potash_zip=storage.http(
+            "https://pubs.usgs.gov/sir/2010/5090/s/PotashGIS.zip",
+            keep_local=True,
+        ),
     output:
-    - data/eez/eez_v11.gpkg
-    - data/gebco/GEBCO_2025_sub_ice.nc
-    - data/copernicus/PROBAV_LC100_global_v3.0.1_2019-nrt_Discrete-Classification-map_EPSG-4326.tif
-    - data/ssp2-2.6/2030/era5_2013/Africa.nc
-    - data/ssp2-2.6/2030/era5_2013/Asia.nc
-    - data/ssp2-2.6/2030/era5_2013/Europe.nc
-    - data/ssp2-2.6/2030/era5_2013/NorthAmerica.nc
-    - data/ssp2-2.6/2030/era5_2013/SouthAmerica.nc
-    - data/ssp2-2.6/2030/era5_2013/Oceania.nc
-    """
+        potash_dir=directory("data/potash_gis"),
+        potash_files="data/potash_gis/PotashGIS/global_potash/Shapefiles/PotashTracts.shp",
+    run:
+        unpack_archive(str(input.potash_zip), output["potash_dir"])
 
-    rule retrieve_bundle_data:
-        message:
-            f"Retrieving bundle data"
-        input:
-            bundle=http_storage(
-                BUNDLE_DATA["url"],
-                keep_local=True,
-            ),
+
+rule retrieve_us_cities_dataset:
+    output:
+        us_cities="data/industry/us_cities.csv",
+    script:
+        "../scripts/retrieve_us_cities_dataset.py"
+
+
+rule retrieve_ammonia_dataset:
+    params:
+        url_primary=get_datasource_url("ammonia_production_usgs"),
+        url_archive=get_datasource_url("ammonia_production_usgs_archive"),
+    output:
+        usgs_ammonia_dataset="data/industry/USGS_ammonia_dataset.xlsx",
+    script:
+        "../scripts/retrieve_ammonia_dataset.py"
+
+
+rule retrieve_urban_percent:
+    params:
+        url_urban_percent=get_datasource_url("pop_total_un"),
+    output:
+        urban_percent_raw="data/urban_percent_raw.csv",
+    script:
+        "../scripts/retrieve_urban_percent.py"
+
+
+rule retrieve_airports:
+    params:
+        url_airports=get_datasource_url("airports"),
+        url_runways=get_datasource_url("air_runways"),
+    output:
+        airports_raw="data/airports_raw.csv",
+        runways_raw="data/runways_raw.csv",
+    script:
+        "../scripts/retrieve_airports.py"
+
+
+rule retrieve_transport_data_input:
+    params:
+        url_n_vehicles_who=get_datasource_url("n_vehicles_who"),
+        url_vehicles_per_capita_wiki=get_datasource_url("vehicles_per_capita_wiki"),
+        url_transport_emission_worldbank=get_datasource_url(
+            "transport_emission_worldbank"
+        ),
+    output:
+        n_vehicles_raw="data/n_vehicles_raw.csv",
+        transport_emissions_raw="data/transport_emissions_raw.csv",
+    script:
+        "../scripts/retrieve_transport_data_input.py"
+
+
+rule retrieve_industrial_database:
+    params:
+        url_steel=get_datasource_url("steel_gem"),
+        url_refineries=get_datasource_url("refineries"),
+    output:
+        steel_raw="data/industry/steel_raw.csv",
+        refineries_raw="data/industry/refineries_raw.csv",
+    script:
+        "../scripts/retrieve_industrial_database.py"
+
+
+if not config["custom_data"]["gas_network"]:
+
+    rule retrieve_gas_network:
+        params:
+            url_ggit=get_datasource_url("pipelines_gem"),
+            url_iggielgn=get_datasource_url("gas_network_iggielgn"),
         output:
-            "data/eez/eez_v11.gpkg",
-            "data/gebco/GEBCO_2025_sub_ice.nc",
-            "data/copernicus/PROBAV_LC100_global_v3.0.1_2019-nrt_Discrete-Classification-map_EPSG-4326.tif",
-            "data/ssp2-2.6/2030/era5_2013/Africa.nc",
-            "data/ssp2-2.6/2030/era5_2013/Asia.nc",
-            "data/ssp2-2.6/2030/era5_2013/Europe.nc",
-            "data/ssp2-2.6/2030/era5_2013/NorthAmerica.nc",
-            "data/ssp2-2.6/2030/era5_2013/SouthAmerica.nc",
-            "data/ssp2-2.6/2030/era5_2013/Oceania.nc",
-        run:
-            unpack_archive(str(input["bundle"]), str(f"data"))
-
-
-if (DEMAND_CAST := dataset_version("demand_cast", config))["source"] in [
-    "primary",
-    "tutorial",
-] and (config["countries"][0] == "ZM"):
-    """
-    demandcast_full:
-        countries: [Earth]
-        tutorial: false
-        category: el_demand
-        destination: "data/demand"
-        urls:
-        direct: "https://zenodo.org/records/18374352/files/forecasts_on_historical_period.parquet"
-        unzip: false
-        output:
-        - data/demand/forecasts_on_historical_period.parquet
-    """
-
-    rule retrieve_demand_cast:
-        message:
-            f"Retrieving demand cast data"
-        input:
-            bundle=http_storage(
-                DEMAND_CAST["url"],
-                keep_local=True,
-            ),
-        output:
-            f"data/demand/forecasts_on_historical_period.parquet",
-        run:
-            copy2(str(input["bundle"]), str(output[0]))
+            ggit_raw="data/gas_network/ggit_pipelines_raw.csv",
+            iggielgn_dir=directory("data/gas_network/scigrid-gas"),
+        script:
+            "../scripts/retrieve_gas_network.py"

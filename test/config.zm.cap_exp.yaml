@@ -15,6 +15,7 @@ run:
 #   build_natura_raster: false # If 'true', then an exclusion raster will be build. Otherwise use pregenerated raster.
 #   build_cutout: false
 scenario:
+  planning_horizons: [2025]
   simpl: [""]
   ll: ["v1.0"]
   clusters: [10]
@@ -60,8 +61,6 @@ lines:
   s_nom_max: .inf
   s_nom_max_min: -.inf
 
-costs:
-  year: 2025
 
 cluster_options:
   simplify_network:

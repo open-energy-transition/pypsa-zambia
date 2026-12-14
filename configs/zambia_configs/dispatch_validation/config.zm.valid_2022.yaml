@@ -15,6 +15,7 @@ snapshots:
 countries: [ZM]
 
 scenario:
+  planning_horizons: [2020]
   simpl: ['']
   ll: [v1.0]
   clusters: ['10']
@@ -43,8 +44,6 @@ load_options:
   weather_year: 2022
   scale: 1.27
 
-costs:
-  year: 2020
 
 validation:
   interconnectors:
