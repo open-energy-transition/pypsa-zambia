@@ -357,8 +357,8 @@ def add_cascade_hydro_reservoir(
 
     if "water" not in n.carriers.index:
         n.add("Carrier", "water")
-    if "hydro" not in n.carriers.index:
-        n.add("Carrier", "hydro")
+    if "reservoir" not in n.carriers.index:
+        n.add("Carrier", "reservoir")
 
     n.add(
         "Bus",
@@ -370,7 +370,7 @@ def add_cascade_hydro_reservoir(
         "Store",
         store,
         bus=water_bus,
-        carrier="hydro",
+        carrier="reservoir",
         e_nom=p_nom * max_hours,
         e_cyclic=cyclic,
         build_year=build_year,
@@ -383,7 +383,7 @@ def add_cascade_hydro_reservoir(
         bus0=water_bus,
         bus1=electricity_bus,
         bus2="",
-        carrier="hydro",
+        carrier="reservoir",
         p_nom=p_nom / efficiency_dispatch,
         efficiency=efficiency_dispatch,
         efficiency2=1.0,
@@ -454,7 +454,7 @@ def connect_hydro_reservoirs(
         efficiency2=1.0,
         delay2=0.0,
         cyclic_delay2=True,
-        carrier="hydro",
+        carrier="reservoir",
         p_nom=float("inf"),
         efficiency=downstream_energy_ratio,
         marginal_cost=spill_cost,

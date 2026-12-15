@@ -77,7 +77,7 @@ def attach_hydro(
     # disaggregate_flag=False,
 ):
 
-    carriers = "hydro"
+    carriers = "reservoir"
 
     # TODO Reading hydro parameters can be sensible
     # c = snakemake.params.renewable["hydro"]
@@ -93,17 +93,17 @@ def attach_hydro(
 
     # Map technology to carrier before aggregation
     tech_to_carrier = {
-        "Run-Of-River": "ror",
+        "Run-Of-River": "run_of_river",
         "Pumped Storage": "PHS",
-        "Reservoir": "hydro",
+        "Reservoir": "reservoir",
     }
     ppl["carrier"] = ppl["technology"].map(tech_to_carrier)
 
     # TODO PHS may be of potential interest as well
     # phs = ppl[ppl["carrier"] == "PHS"]
 
-    ror = ppl[ppl["carrier"] == "ror"]
-    hydro = ppl[ppl["carrier"] == "hydro"]
+    ror = ppl[ppl["carrier"] == "run_of_river"]
+    hydro = ppl[ppl["carrier"] == "reservoir"]
     tbd = ppl[ppl.technology.isna()]  # To be determined technologies
 
     inflow_idx = ror.index.union(hydro.index).union(tbd.index)
@@ -141,48 +141,48 @@ def attach_hydro(
                     .to_pandas()
                 )
 
-    if ("ror" in carriers and not ror.empty) | (
-        "hydro" in carriers and not hydro.empty
+    if ("run_of_river" in carriers and not ror.empty) | (
+        "reservoir" in carriers and not hydro.empty
     ):
         n.madd(
             "Generator",
             ror.index,
-            carrier="ror",
+            carrier="run_of_river",
             bus=ror["bus"],
             p_nom=ror["p_nom"],
             p_nom_extendable=True,
-            efficiency=costs.at["ror", "efficiency"],
-            capital_cost=costs.at["ror", "capital_cost"],
+            efficiency=costs.at["run_of_river", "efficiency"],
+            capital_cost=costs.at["run_of_river", "capital_cost"],
             # weight=ror["p_nom"],
             p_max_pu=(inflow_t[ror.index]),
             lifetime=80,
         )
 
         logger.info(
-            f"Added {len(ror)} expandable ror generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
+            f"Added {len(ror)} expandable run-of-river generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
         )
 
-        # if "hydro" in carriers and not hydro.empty:
+        # if "reservoir" in carriers and not hydro.empty:
         #     HYDRO_MAX_HOURS = 24 * 10
         #     HYDRO_LIFETIME = 80
 
         #     n.madd(
         #         "StorageUnit",
         #         hydro.index,
-        #         carrier="hydro-ext",
+        #         carrier="reservoir-ext",
         #         bus=hydro["bus"],
         #         # p_nom=hydro["p_nom"],
         #         p_nom_extendable=True,
         #         max_hours=HYDRO_MAX_HOURS,
         #         capital_cost=(
-        #             costs.at["hydro", "capital_cost"]
+        #             costs.at["reservoir", "capital_cost"]
         #             if c.get("hydro_capital_cost")
         #             else 0.0
         #         ),
-        #         marginal_cost=costs.at["hydro", "marginal_cost"],
+        #         marginal_cost=costs.at["reservoir", "marginal_cost"],
         #         p_max_pu=1.0,  # dispatch
         #         p_min_pu=0.0,  # store
-        #         efficiency_dispatch=costs.at["hydro", "efficiency"],
+        #         efficiency_dispatch=costs.at["reservoir", "efficiency"],
         #         efficiency_store=0.0,
         #         cyclic_state_of_charge=True,
         #         inflow=inflow_t[hydro.index],

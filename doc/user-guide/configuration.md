@@ -377,6 +377,16 @@ Specifies the options to obtain renewable potentials in every cutout. These are 
 
 #### hydro
 
+Hydropower network carriers are `run_of_river` (generators), `reservoir`
+(storage units and cascading reservoir components) and `PHS` (pumped storage).
+This replaces the former `ror` and reservoir `hydro` carrier names. Legacy
+carrier lists in `renewable.hydro.carriers` and
+`policy_config.hydrogen.temporal_matching_carriers` are migrated with a
+deprecation warning. Update custom plotting settings, carrier-specific
+constraints and external analysis scripts, and rebuild previously generated
+networks when upgrading. The umbrella technology `hydro`, `profile_hydro.nc`,
+and the technology-data cost names are unchanged.
+
 ```yaml
 --8<-- "configtables/snippets/renewable_hydro.yaml"
 ```
@@ -808,7 +818,7 @@ enabling validation against plant-level generation data:
 ```yaml
 electricity:
   disaggregate_powerplants: true
-  exclude_carriers: [coal, oil, hydro, ror, PHS, biomass]
+  exclude_carriers: [coal, oil, reservoir, run_of_river, PHS, biomass]
 ```
 
 The `exclude_carriers` list tells the simplification step which carriers must not

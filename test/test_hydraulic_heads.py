@@ -155,7 +155,7 @@ def test_cascade_energy_conversion_ratios(explicit_heads):
             "StorageUnit",
             plant_id,
             bus=f"{plant_id} electricity",
-            carrier="hydro",
+            carrier="reservoir",
             p_nom=100.0,
             max_hours=10.0,
             efficiency_dispatch=0.9,
