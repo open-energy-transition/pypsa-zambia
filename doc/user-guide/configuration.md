@@ -878,13 +878,19 @@ validation:
 
 ### Modelling methodology
 
-With `direct_only: false`, the regional interconnector topology is retained. With `direct_only: true`, only connections crossing the borders of the modelled country are retained.
+With `direct_only: false`, the full interconnector topology of the regional power pool is retained. With `direct_only: true`, only connections crossing the borders of the modelled country are retained.
 
-In direct mode, national import availability and export demand are allocated across neighbouring countries proportionally to their aggregate interconnector capacities. Import marginal costs are calculated as a weighted average using the original import volumes.
+In regional mode, import availability and export demand remain assigned to the countries specified in the regional dataset. In direct mode, foreign-to-foreign connections are removed and trade must be redistributed to avoid losing the volumes assigned to non-neighbouring countries. The national totals are obtained by summing the regional dataset and allocated across direct neighbours in proportion to their aggregate interconnector capacities. This preserves the same aggregate import availability and export demand in both modes unless annual overrides are applied. Capacity shares are a proxy for allocation, not a reconstruction of observed bilateral exchanges. Import marginal costs are calculated as a weighted average using the original import volumes.
 
-Optional annual trade and transfer capacity overrides are selected by country and snapshot year. If no matching override is available, the original dataset values are retained.
+Optional annual trade and transfer capacity overrides are selected by country and snapshot year. They allow the baseline dataset to be updated using alternative historical data or scenario assumptions. If no matching override is available, the original dataset values are retained.
 
-With `seasonal_trade: true`, annual import availability and export demand are distributed according to monthly energy shares. Import and export profiles are normalized separately. Monthly energy is converted to average power using calendar month lengths.
+With `seasonal_trade: false`, annual import availability and export demand are represented as constant average power, preserving the original model behaviour. With `seasonal_trade: true`, their annual totals are retained but distributed across the year according to separate monthly import and export profiles:
+
+1. Divide the monthly energy values for each direction by their annual sum to obtain monthly shares.
+2. Multiply each share by the selected annual trade volume and convert the resulting monthly energy to average power using the number of hours in the corresponding calendar month.
+3. For exports, use the resulting power profile as the load demand. For imports, set the generator nominal capacity to the maximum import power over the snapshots and divide the import power profile by that maximum to obtain its time-dependent per-unit availability (`p_max_pu`). The generator remains dispatchable up to this limit.
+
+This approach uses the monthly dataset to describe the seasonal shape and the annual dataset to determine the overall energy volume. The original monthly energy amounts are not necessarily retained, for example when the monthly and annual datasets differ in coverage.
 
 ### Input dataset formats
 
@@ -930,7 +936,7 @@ validation:
     capacity_overrides_file: data/interconnector_capacity_overrides.csv
 ```
 
-The annual trade volumes are derived from the UN Energy Statistics Yearbook 2023. Monthly profiles are based on ZESCO statistics published by the Energy Regulation Board. Historical transfer capacities are derived from the Zambia Integrated Resource Plan 2023, Table 6.4.
+The annual trade volumes are derived from the UN Energy Statistics Yearbook 2023 (national electricity imports and exports). Monthly profiles are based on ZESCO statistics published by the Energy Regulation Board. Since the latter do not necessarily cover all national operators, only their seasonal shape is used and scaled to the national annual totals. Historical transfer capacities are derived from the Zambia Integrated Resource Plan 2023, Table 6.4.
 
 The following sections document the selection of these inputs and the assumptions specific to the Zambia case study.
 
