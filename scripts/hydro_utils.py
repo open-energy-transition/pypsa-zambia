@@ -6,6 +6,9 @@
 import numpy as np
 import pandas as pd
 
+# Convert discharge [m3/s] times head [m] to hydraulic power [MW].
+HYDRAULIC_POWER_FACTOR = 1000 * 9.80665 / 1e6
+
 
 def resolve_hydraulic_heads(
     plants: pd.DataFrame,
