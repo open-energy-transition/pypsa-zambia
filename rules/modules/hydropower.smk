@@ -39,6 +39,8 @@ if HYDRO_CASCADE.get("topology") or HYDRO_CASCADE.get("topology_generation", {})
         "ModelBlocks requires legacy cascade topology and topology generation to be disabled"
     )
 
+# TODO: Once an official release includes cascading, remove the fork/commit
+# override and import modelblocks-org/module_hydropower using version only.
 if bool(HYDRO_MODULE.get("version")) == bool(HYDRO_MODULE.get("commit")):
     raise ValueError("Configure exactly one hydropower module version or commit")
 

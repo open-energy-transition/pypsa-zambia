@@ -67,8 +67,9 @@ modules:
   hydropower:
     config_path: configs/modules/hydropower.yaml
     version:      # Set to a release providing the cascade interface
-    repository: modelblocks-org/module_hydropower
-    commit:      # Optional alternative to a release version
+    # TODO: Once an official release includes cascading, remove repository and commit; pin version only.
+    repository: open-energy-transition/module_hydropower
+    commit: ca2a619aaf71ed9ee22bd5d606240cab47a55ab3 # Temporary development reference
     scenario: historical
     hydraulic_parameters:      # Optional reviewed hydraulic parameter CSV
     routing_case: zero_lag

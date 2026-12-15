@@ -55,8 +55,8 @@ modules:
   hydropower:
     config_path: configs/modules/hydropower.yaml
     version: null
-    repository: modelblocks-org/module_hydropower
-    commit: null
+    repository: open-energy-transition/module_hydropower
+    commit: ca2a619aaf71ed9ee22bd5d606240cab47a55ab3
     scenario: historical
 renewable:
   hydro:
@@ -77,9 +77,10 @@ and configuration are part of the model's reproducible inputs. Use separate
 run names when comparing versions. Test unpublished changes in the module
 repository before publishing a commit for integration testing.
 
-The experimental hydropower backend has no default version until a release
-providing the cascade interface is available. The legacy backend remains
-the default.
+The repository and commit overrides are temporary development settings.
+Once the official hydropower module releases the cascade interface, remove
+both overrides from the configuration and module declaration and pin the
+official release using version only. The legacy backend remains the default.
 
 ## Updating a module
 
