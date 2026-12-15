@@ -21,5 +21,13 @@ metadata:
 
   creators:
   - person_or_org:
-      name: "Energy Regulation Board - Zambia"
-      type: organizational
+      name: "Simpemba, Mwiche"
+      type: personal
+      given_name: "Mwiche"
+      family_name: "Simpemba"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  # The source is cited here rather than credited as an author
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Statistical Bulletin. Lusaka: Energy Regulation Board. https://www.erb.org.zm/"

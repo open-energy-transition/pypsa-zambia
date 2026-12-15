@@ -9,7 +9,7 @@ files: []
 # Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id: "499641"
-  production_record_id:
+  production_record_id: "25225654"
 
 # v4 (dispatch validation) is Sandbox record 499641. After publishing it,
 # add v6 (capacity expansion, Sandbox record 537704) as a new version:
@@ -35,4 +35,9 @@ metadata:
       family_name: "Chitandula"
     affiliations:
     - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report 2024. https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf"
+  - reference: "Southern African Power Pool (SAPP). Interconnectors. https://www.sapp.co.zw/interconnectors"
   version: "v4"

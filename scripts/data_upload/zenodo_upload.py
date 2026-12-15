@@ -64,9 +64,12 @@ Notes
   the others unless `--stop-on-error` is given, and a summary is printed at
   the end.
 - The files listed under `files:` are relative to the repository root.
-- Metadata shared by all datasets (creators, licence, keywords, ...) comes
-  from `config.upload.defaults.yaml`. A dataset config only needs the fields
-  that differ, at least a `title`.
+- Metadata shared by all datasets (licence, keywords, ...) comes from
+  `config.upload.defaults.yaml`. A dataset config only needs the fields that
+  differ, at least a `title` and its authors.
+- Authors (`creators`) must be the people who prepared the dataset, with
+  `type: personal`; the script refuses a config without them. Organisations
+  go into `affiliations`, and data sources such as ERB into `references`.
 - With `--from-sandbox`, the files are taken from a Sandbox record and
   `files:` is ignored. Without an ID, each config's `sandbox_record_id` is
   used. Find the Sandbox records still used in the repository with
@@ -93,6 +96,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TOKEN_FL = REPO_ROOT / "scripts/data_upload/.zenodo.ini"
 DEFAULTS_FL = REPO_ROOT / "scripts/data_upload/config.upload.defaults.yaml"
 SANDBOX_API = "https://sandbox.zenodo.org/api"
+RDM_JSON = "application/vnd.inveniordm.v1+json"
 
 # Value of --from-sandbox when it is given without an ID
 FROM_CONFIG = "config"
@@ -209,6 +213,31 @@ def load_config(config_path, defaults):
     return config
 
 
+def check_creators(metadata):
+    """
+    Make sure the authors are the people who prepared the dataset.
+
+    Organisations belong in `affiliations`, and data sources such as ERB in
+    `references`, so that individual contributions are credited.
+    """
+    creators = metadata.get("creators") or []
+    if not creators:
+        raise ConfigError(
+            "no authors; list the people who prepared the dataset under "
+            "metadata.creators"
+        )
+    organisations = [
+        creator.get("person_or_org", {}).get("name", "?")
+        for creator in creators
+        if creator.get("person_or_org", {}).get("type") != "personal"
+    ]
+    if organisations:
+        raise ConfigError(
+            f"authors must be people, not {', '.join(organisations)}; credit "
+            "organisations under affiliations and data sources under references"
+        )
+
+
 def save_record_id(config_path, environment, record_id):
     """
     Write the record ID into the config, keeping its comments and layout.
@@ -277,6 +306,8 @@ def open_draft(base_url, headers, record_id):
 
 def upload_file(base_url, headers, record_id, file_path):
     """Upload one file to a draft and check that it arrived intact."""
+    # The file endpoints only serve plain JSON
+    headers = {"Authorization": headers["Authorization"]}
     response = requests.post(
         f"{base_url}/records/{record_id}/draft/files",
         headers=headers,
@@ -331,6 +362,8 @@ def process(config_path, args, environment, base_url, headers, defaults):
         raise ConfigError(f"--new-version needs {environment}_record_id in the config")
     if not record_id and not args.upload:
         raise ConfigError("no record ID in the config; use --upload to create one")
+
+    check_creators(config["metadata"])
 
     # The example config contains placeholder names which must not reach production
     if args.production and "Surname" in str(config["metadata"]):
@@ -485,7 +518,9 @@ def main():
     base_url = "https://zenodo.org/api" if args.production else SANDBOX_API
 
     token = get_token(environment, required=not args.dry_run)
-    headers = {"Authorization": f"Bearer {token}"}
+    # Zenodo answers record requests in its legacy format (for example with
+    # `files` as a list) unless the InvenioRDM format is asked for explicitly
+    headers = {"Authorization": f"Bearer {token}", "Accept": RDM_JSON}
 
     with DEFAULTS_FL.open() as f:
         defaults = yaml.safe_load(f)
@@ -507,6 +542,7 @@ def main():
             RuntimeError,
             OSError,
             KeyError,
+            TypeError,
             ValueError,
         ) as error:
             record_id = getattr(error, "record_id", None)

@@ -6,15 +6,14 @@
 # in for every upload; a field set in a dataset config replaces the default.
 # Everything can still be edited on the Zenodo site before publishing.
 # The publication date is set to the upload date when not given.
+#
+# Authors are deliberately not set here: every dataset config lists the
+# people who prepared it under `creators`, as `type: personal`. Organisations
+# go into `affiliations`, and data sources such as ERB into `references`.
 
 metadata:
   resource_type:
     id: dataset
-
-  creators:
-  - person_or_org:
-      name: "Open Energy Transition"
-      type: organizational
 
   publisher: "Zenodo"
 

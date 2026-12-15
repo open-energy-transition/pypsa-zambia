@@ -109,7 +109,8 @@ To run this automation for the first time, you'll need to configure Zenodo API a
 ### Preparing a dataset
 
 1. Prepare the dataset files and a corresponding YAML metadata configuration `config.upload.{dataset}.yaml`. See `scripts/data_upload/config.upload.cutout-era5-tutorial.yaml` for an example. List the files under `files:`, relative to the repository root.
-2. Update dataset metadata in the configuration, such as description, creators, contributors, license, and related identifiers. Metadata shared by all datasets is prefilled from `scripts/data_upload/config.upload.defaults.yaml`, so a dataset configuration only needs the fields that differ, at least a `title`. Fields set in the dataset configuration replace the defaults, and all of them can still be edited on the Zenodo site before publishing.
+2. Update dataset metadata in the configuration, such as description, creators, contributors, license, and related identifiers. Metadata shared by all datasets is prefilled from `scripts/data_upload/config.upload.defaults.yaml`, so a dataset configuration only needs the fields that differ, at least a `title` and its authors.
+3. List the people who prepared the dataset as `creators` with `type: personal`, so that individual contributions are credited. Organisations are not listed as authors: put the employer under `affiliations` of each person, and cite the data sources (for example reports of the Energy Regulation Board) under `references`. The upload script refuses configurations without personal authors. Fields set in the dataset configuration replace the defaults, and all of them can still be edited on the Zenodo site before publishing.
 
 The uploader supports both [Zenodo Sandbox](https://sandbox.zenodo.org/) for testing and [production Zenodo](https://zenodo.org/) for permanent archiving.
 

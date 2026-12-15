@@ -31,10 +31,10 @@ metadata:
 
   creators:
   - person_or_org:
-      name: "Surname, Given Name"
+      name: "Fedotova, Ekaterina"
       type: personal
-      given_name: "Given Name"
-      family_name: "Surname"
+      given_name: "Ekaterina"
+      family_name: "Fedotova"
     affiliations:
     - name: "Open Energy Transition"
 

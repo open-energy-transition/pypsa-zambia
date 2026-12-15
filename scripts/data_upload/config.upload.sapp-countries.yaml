@@ -33,3 +33,8 @@ metadata:
       family_name: "Chitandula"
     affiliations:
     - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report 2024. https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf"
+  - reference: "Southern African Power Pool (SAPP). Interconnectors. https://www.sapp.co.zw/interconnectors"
