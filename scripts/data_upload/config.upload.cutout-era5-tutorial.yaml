@@ -6,7 +6,7 @@
 files:
 - cutouts/zm-2013-tutorial-era5.nc
 
-# Copy the record ID printed by --upload or --new-version here
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id:
   production_record_id: "23929802"

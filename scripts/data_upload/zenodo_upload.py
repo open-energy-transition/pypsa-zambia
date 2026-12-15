@@ -44,6 +44,10 @@ python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.cu
 # Sandbox record 573462, the metadata from the config
 python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --upload --from-sandbox 573462
 
+# Move all datasets at once, each from the `sandbox_record_id` in its config.
+# Check first with --dry-run, which changes nothing on Zenodo.
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox --dry-run
+
 Notes
 -----
 - Sandbox and production require separate API tokens.
@@ -52,14 +56,21 @@ Notes
 - Use `--upload` only when creating a new record, and `--new-version` to
   upload new files to an existing record.
 - Existing records are identified by their IDs in the YAML configuration.
-  After `--upload` or `--new-version`, copy the printed record ID into it.
+  `--upload` and `--new-version` write the ID of the new draft into it, so
+  that running the same command again skips that config instead of creating
+  a duplicate record.
+- Several configs can be given at once, for example with a shell wildcard.
+  `config.upload.defaults.yaml` is ignored. A failing config does not stop
+  the others unless `--stop-on-error` is given, and a summary is printed at
+  the end.
 - The files listed under `files:` are relative to the repository root.
 - Metadata shared by all datasets (creators, licence, keywords, ...) comes
   from `config.upload.defaults.yaml`. A dataset config only needs the fields
   that differ, at least a `title`.
-- With `--from-sandbox`, the files are taken from the given Sandbox record
-  and `files:` is ignored. Find the Sandbox records still used in the
-  repository with `git grep "sandbox.zenodo.org/records"`.
+- With `--from-sandbox`, the files are taken from a Sandbox record and
+  `files:` is ignored. Without an ID, each config's `sandbox_record_id` is
+  used. Find the Sandbox records still used in the repository with
+  `git grep "sandbox.zenodo.org/records"`.
 """
 
 import argparse
@@ -67,8 +78,11 @@ import configparser
 import datetime
 import hashlib
 import os
+import re
 import shutil
+import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import requests
@@ -78,235 +92,445 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOKEN_FL = REPO_ROOT / "scripts/data_upload/.zenodo.ini"
 DEFAULTS_FL = REPO_ROOT / "scripts/data_upload/config.upload.defaults.yaml"
+SANDBOX_API = "https://sandbox.zenodo.org/api"
 
-# It is convenient to pass parameters through the command line
-parser = argparse.ArgumentParser()
-parser.add_argument("config", type=Path)
-parser.add_argument("--production", action="store_true")
-parser.add_argument("--upload", action="store_true")
-parser.add_argument("--new-version", action="store_true")
-parser.add_argument(
-    "--from-sandbox",
-    metavar="SANDBOX_ID",
-    help="take the files from this Zenodo Sandbox record instead of 'files:'",
-)
+# Value of --from-sandbox when it is given without an ID
+FROM_CONFIG = "config"
 
-args = parser.parse_args()
 
-environment = "production" if args.production else "sandbox"
-token_env = "ZENODO_ACCESS_TOKEN" if args.production else "SANDBOX_ACCESS_TOKEN"
+class ConfigError(Exception):
+    """A problem with one dataset config; the other configs still run."""
 
-# Zenodo token can be put into a configuration file
-# or defined in the terminal as an environment variable
-credentials = configparser.ConfigParser()
-credentials.read(TOKEN_FL)
 
-token = credentials.get(environment, "access_token", fallback=None)
-token = token or os.getenv(token_env)
+@dataclass
+class Result:
+    """Outcome of processing one dataset config, for the final summary."""
 
-if not token:
-    raise RuntimeError(
-        f"Zenodo {environment} access token is not configured. "
-        f"Provide it in {TOKEN_FL} or export {token_env}."
+    config: Path
+    status: str
+    record_id: str | None = None
+    note: str = ""
+
+
+def parse_args():
+    """Parse and check the command line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Upload datasets and update metadata on Zenodo."
     )
-
-base_url = (
-    "https://zenodo.org/api" if args.production else "https://sandbox.zenodo.org/api"
-)
-
-headers = {"Authorization": f"Bearer {token}"}
-
-with args.config.open() as f:
-    config = yaml.safe_load(f)
-
-# Fill in the metadata shared by all datasets. Fields set in the dataset
-# config replace the defaults; all of them can be edited later on the site.
-with DEFAULTS_FL.open() as f:
-    defaults = yaml.safe_load(f)
-
-config["metadata"] = {**defaults["metadata"], **config.get("metadata", {})}
-config["metadata"].setdefault("publication_date", str(datetime.date.today()))
-config["access"] = config.get("access", defaults["access"])
-
-record_id = config.get("zenodo", {}).get(f"{environment}_record_id")
-
-if not record_id and not args.upload:
-    parser.error("No record ID provided. Use --upload to create a new record.")
-if record_id and args.upload:
-    parser.error(
-        "--upload is only supported for new records. "
-        "Use --new-version to upload new files to an existing record."
+    parser.add_argument(
+        "configs",
+        type=Path,
+        nargs="+",
+        help="one or more config.upload.*.yaml files; shell wildcards work",
     )
-if args.new_version and not record_id:
-    parser.error("--new-version needs the ID of an existing record in the config.")
+    parser.add_argument("--production", action="store_true")
+    parser.add_argument("--upload", action="store_true")
+    parser.add_argument("--new-version", action="store_true")
+    parser.add_argument(
+        "--from-sandbox",
+        nargs="?",
+        const=FROM_CONFIG,
+        metavar="SANDBOX_ID",
+        help="take the files from this Zenodo Sandbox record instead of "
+        "'files:'; without an ID, from each config's sandbox_record_id",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check the configs and show what would be done, without "
+        "changing anything on Zenodo",
+    )
+    parser.add_argument(
+        "--stop-on-error",
+        action="store_true",
+        help="stop at the first config that fails instead of continuing",
+    )
+    args = parser.parse_args()
 
-# The example config contains placeholder names which must not reach production
-if args.production and "Surname" in str(config["metadata"]):
-    parser.error("Replace the placeholder creators in the metadata first.")
+    if args.upload and args.new_version:
+        parser.error("Use either --upload or --new-version, not both.")
+    if args.from_sandbox and not (args.upload or args.new_version):
+        parser.error("--from-sandbox needs --upload or --new-version.")
+    # nargs="?" would also take a config path that follows --from-sandbox
+    if args.from_sandbox not in (None, FROM_CONFIG) and not args.from_sandbox.isdigit():
+        parser.error(
+            f"--from-sandbox expects a record ID, got '{args.from_sandbox}'. "
+            "Put the configs before --from-sandbox."
+        )
 
-if args.from_sandbox and not (args.upload or args.new_version):
-    parser.error("--from-sandbox needs --upload or --new-version.")
+    # The shared defaults are not a dataset
+    args.configs = [
+        config for config in args.configs if config.name != DEFAULTS_FL.name
+    ]
+    if not args.configs:
+        parser.error("No dataset configs given.")
+    if args.from_sandbox not in (None, FROM_CONFIG) and len(args.configs) > 1:
+        parser.error(
+            "A Sandbox record ID only works with a single config. Use "
+            "--from-sandbox without an ID to take each config's sandbox_record_id."
+        )
+    return args
 
-# Files to upload, listed relative to the repository root
-file_paths = [REPO_ROOT / file for file in config.get("files", [])]
 
-# Or files copied from a Zenodo Sandbox record, to move it to production.
-# They are downloaded to a temporary folder and then uploaded as usual.
-if args.from_sandbox:
-    sandbox_url = f"https://sandbox.zenodo.org/api/records/{args.from_sandbox}"
-    response = requests.get(f"{sandbox_url}/files", timeout=60)
+def get_token(environment, required):
+    """Read the Zenodo token from .zenodo.ini or the environment."""
+    token_env = (
+        "ZENODO_ACCESS_TOKEN" if environment == "production" else "SANDBOX_ACCESS_TOKEN"
+    )
+    # Zenodo token can be put into a configuration file
+    # or defined in the terminal as an environment variable
+    credentials = configparser.ConfigParser()
+    credentials.read(TOKEN_FL)
+
+    token = credentials.get(environment, "access_token", fallback=None)
+    token = token or os.getenv(token_env)
+
+    if not token:
+        message = (
+            f"Zenodo {environment} access token is not configured. "
+            f"Provide it in {TOKEN_FL} or export {token_env}."
+        )
+        if required:
+            raise RuntimeError(message)
+        print(f"Warning: {message}\n")
+    return token
+
+
+def load_config(config_path, defaults):
+    """Load a dataset config and fill in the metadata shared by all datasets."""
+    with config_path.open() as f:
+        config = yaml.safe_load(f) or {}
+
+    # Fields set in the dataset config replace the defaults; all of them can
+    # be edited later on the site.
+    config["metadata"] = {**defaults["metadata"], **config.get("metadata", {})}
+    config["metadata"].setdefault("publication_date", str(datetime.date.today()))
+    config["access"] = config.get("access", defaults["access"])
+    return config
+
+
+def save_record_id(config_path, environment, record_id):
+    """
+    Write the record ID into the config, keeping its comments and layout.
+
+    Returns whether the config was updated.
+    """
+    text = config_path.read_text()
+    pattern = re.compile(rf"^(\s*{environment}_record_id:).*$", re.MULTILINE)
+    new_text, count = pattern.subn(rf'\g<1> "{record_id}"', text)
+    if count != 1:
+        print(
+            f"  Could not update {config_path.name}, "
+            f'add {environment}_record_id: "{record_id}" by hand'
+        )
+        return False
+    config_path.write_text(new_text)
+    print(f'  Saved {environment}_record_id: "{record_id}" in {config_path.name}')
+    return True
+
+
+def list_sandbox_files(sandbox_id):
+    """List the files of a public Zenodo Sandbox record."""
+    response = requests.get(f"{SANDBOX_API}/records/{sandbox_id}/files", timeout=60)
     response.raise_for_status()
+    return response.json()["entries"]
 
-    download_dir = Path(tempfile.mkdtemp())
+
+def download_sandbox_files(entries, download_dir):
+    """Download Sandbox files into a folder and return their paths."""
     file_paths = []
-    for sandbox_file in response.json()["entries"]:
+    for sandbox_file in entries:
         file_path = download_dir / sandbox_file["key"]
         # Download in chunks, so that large files do not fill the memory
         with requests.get(
             sandbox_file["links"]["content"], stream=True, timeout=600
-        ) as response:
-            response.raise_for_status()
+        ) as download:
+            download.raise_for_status()
             with file_path.open("wb") as f:
-                for chunk in response.iter_content(1024 * 1024):
+                for chunk in download.iter_content(1024 * 1024):
                     f.write(chunk)
         file_paths.append(file_path)
-        print(f"Downloaded from Sandbox: {file_path.name}")
-
-if args.upload or args.new_version:
-    if not file_paths:
-        parser.error("No files listed under 'files:' in the config.")
-    for file_path in file_paths:
-        assert file_path.is_file(), f"File not found: {file_path}"
+        print(f"  Downloaded from Sandbox: {file_path.name}")
+    return file_paths
 
 
-# Existing and new uploads should be handled differently
-# A record has been still published
-if record_id and args.new_version:
-    # A new version starts as a draft with a new record ID
-    response = requests.post(
-        f"{base_url}/records/{record_id}/versions",
-        headers=headers,
-        timeout=60,
-    )
-    response.raise_for_status()
-    zenodo_draft = response.json()
-    record_id = zenodo_draft["id"]
-
-    print(f"Created new version draft: {record_id}")
-    print(f'Update the config with: {environment}_record_id: "{record_id}"')
-
-elif record_id:
+def open_draft(base_url, headers, record_id):
+    """Return the draft of a record, opening a published record for editing."""
     response = requests.get(
-        f"{base_url}/records/{record_id}/draft",
-        headers=headers,
-        timeout=60,
+        f"{base_url}/records/{record_id}/draft", headers=headers, timeout=60
     )
 
     if response.status_code == 404:
         # Open a published record for editing
         response = requests.get(
-            f"{base_url}/records/{record_id}",
-            headers=headers,
-            timeout=60,
+            f"{base_url}/records/{record_id}", headers=headers, timeout=60
         )
         response.raise_for_status()
 
         response = requests.post(
-            response.json()["links"]["draft"],
-            headers=headers,
-            timeout=60,
+            response.json()["links"]["draft"], headers=headers, timeout=60
         )
 
     response.raise_for_status()
-    zenodo_draft = response.json()
+    return response.json()
 
-if record_id:
-    response = requests.put(
-        zenodo_draft["links"]["self"],
-        headers=headers,
-        json={
-            "metadata": config["metadata"],
-            "access": config["access"],
-            # Keep the DOI and file settings, which PUT would otherwise reset
-            "pids": zenodo_draft.get("pids", {}),
-            "files": {"enabled": zenodo_draft["files"]["enabled"]},
-        },
-        timeout=60,
-    )
-    response.raise_for_status()
 
-    print(f"Updated metadata: {record_id}")
-
-else:
+def upload_file(base_url, headers, record_id, file_path):
+    """Upload one file to a draft and check that it arrived intact."""
     response = requests.post(
-        f"{base_url}/records",
+        f"{base_url}/records/{record_id}/draft/files",
         headers=headers,
-        json={
-            "metadata": config["metadata"],
-            "access": config["access"],
-            "files": {"enabled": True},
-        },
+        json=[{"key": file_path.name}],
         timeout=60,
     )
-
     response.raise_for_status()
 
-    record_id = response.json()["id"]
+    file_info = response.json()["entries"][0]
 
-    print(f"Created draft: {record_id}")
-    print(f'Add to the config: {environment}_record_id: "{record_id}"')
-
-if args.upload or args.new_version:
-    for file_path in file_paths:
-        response = requests.post(
-            f"{base_url}/records/{record_id}/draft/files",
-            headers=headers,
-            json=[{"key": file_path.name}],
-            timeout=60,
+    with file_path.open("rb") as f:
+        response = requests.put(
+            file_info["links"]["content"],
+            headers={**headers, "Content-Type": "application/octet-stream"},
+            data=f,
+            timeout=3600,
         )
         response.raise_for_status()
 
-        file_info = response.json()["entries"][0]
+    response = requests.post(file_info["links"]["commit"], headers=headers, timeout=120)
+    response.raise_for_status()
 
-        with file_path.open("rb") as f:
-            response = requests.put(
-                file_info["links"]["content"],
-                headers={
-                    **headers,
-                    "Content-Type": "application/octet-stream",
-                },
-                data=f,
-                timeout=3600,
+    # Compare checksums to make sure the file arrived intact
+    md5 = hashlib.md5()
+    with file_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            md5.update(chunk)
+    if response.json()["checksum"] != f"md5:{md5.hexdigest()}":
+        raise RuntimeError(f"Checksum mismatch, upload of {file_path.name} is broken")
+
+    # URL format used in data/versions.csv
+    host = base_url.removeprefix("https://").removesuffix("/api")
+    print(f"  Uploaded: {host}/records/{record_id}/files/{file_path.name}")
+
+
+def process(config_path, args, environment, base_url, headers, defaults):
+    """Create or update the Zenodo record of one dataset config."""
+    config = load_config(config_path, defaults)
+    zenodo_ids = config.get("zenodo") or {}
+    record_id = zenodo_ids.get(f"{environment}_record_id")
+    host = base_url.removeprefix("https://").removesuffix("/api")
+
+    # A record that exists already is skipped, so that a batch can be rerun
+    if args.upload and record_id:
+        return Result(
+            config_path,
+            "skipped",
+            record_id,
+            f"has {environment}_record_id already; use --new-version for new files",
+        )
+    if args.new_version and not record_id:
+        raise ConfigError(f"--new-version needs {environment}_record_id in the config")
+    if not record_id and not args.upload:
+        raise ConfigError("no record ID in the config; use --upload to create one")
+
+    # The example config contains placeholder names which must not reach production
+    if args.production and "Surname" in str(config["metadata"]):
+        raise ConfigError("replace the placeholder creators in the metadata first")
+
+    # Files copied from a Zenodo Sandbox record, to move it to production,
+    # or listed in the config relative to the repository root
+    sandbox_id = args.from_sandbox
+    if sandbox_id == FROM_CONFIG:
+        sandbox_id = zenodo_ids.get("sandbox_record_id")
+        if not sandbox_id:
+            raise ConfigError("--from-sandbox without an ID needs sandbox_record_id")
+
+    sandbox_entries = list_sandbox_files(sandbox_id) if sandbox_id else []
+    file_paths = [REPO_ROOT / file for file in config.get("files") or []]
+
+    if args.upload or args.new_version:
+        if sandbox_id and not sandbox_entries:
+            raise ConfigError(f"Sandbox record {sandbox_id} has no files")
+        if not sandbox_id:
+            if not file_paths:
+                raise ConfigError("no files listed under 'files:'")
+            missing = [str(path) for path in file_paths if not path.is_file()]
+            if missing:
+                raise ConfigError(f"file not found: {', '.join(missing)}")
+
+    if args.dry_run:
+        if args.upload:
+            action = "would create a new record"
+        elif args.new_version:
+            action = f"would create a new version of {record_id}"
+        else:
+            action = f"would update the metadata of {record_id}"
+        print(f"  {action}: {config['metadata'].get('title')}")
+        if sandbox_id:
+            for entry in sandbox_entries:
+                size = entry["size"]
+                size = f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.1f} kB"
+                print(
+                    f"  would copy from Sandbox {sandbox_id}: {entry['key']} ({size})"
+                )
+        elif args.upload or args.new_version:
+            for path in file_paths:
+                print(f"  would upload: {path.relative_to(REPO_ROOT)}")
+        return Result(config_path, "dry run", record_id, action.removeprefix("would "))
+
+    download_dir = Path(tempfile.mkdtemp()) if sandbox_id else None
+    try:
+        if sandbox_id:
+            # Downloaded to a temporary folder and then uploaded as usual
+            file_paths = download_sandbox_files(sandbox_entries, download_dir)
+
+        # Existing and new uploads should be handled differently
+        if args.new_version:
+            # A new version starts as a draft with a new record ID
+            response = requests.post(
+                f"{base_url}/records/{record_id}/versions",
+                headers=headers,
+                timeout=60,
             )
             response.raise_for_status()
+            zenodo_draft = response.json()
+            record_id = str(zenodo_draft["id"])
+            status = "new version"
+            print(f"  Created new version draft: {record_id}")
+            # Saved right away, so a failed file upload is not retried as a duplicate
+            save_record_id(config_path, environment, record_id)
+        elif record_id:
+            zenodo_draft = open_draft(base_url, headers, record_id)
+            status = "updated"
 
-        response = requests.post(
-            file_info["links"]["commit"],
-            headers=headers,
-            timeout=120,
+        if record_id:
+            response = requests.put(
+                zenodo_draft["links"]["self"],
+                headers=headers,
+                json={
+                    "metadata": config["metadata"],
+                    "access": config["access"],
+                    # Keep the DOI and file settings, which PUT would otherwise reset
+                    "pids": zenodo_draft.get("pids", {}),
+                    "files": {"enabled": zenodo_draft["files"]["enabled"]},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            print(f"  Updated metadata: {record_id}")
+        else:
+            response = requests.post(
+                f"{base_url}/records",
+                headers=headers,
+                json={
+                    "metadata": config["metadata"],
+                    "access": config["access"],
+                    "files": {"enabled": True},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            record_id = str(response.json()["id"])
+            status = "created"
+            print(f"  Created draft: {record_id}")
+            # Saved right away, so a failed file upload is not retried as a duplicate
+            save_record_id(config_path, environment, record_id)
+
+        if args.upload or args.new_version:
+            for file_path in file_paths:
+                upload_file(base_url, headers, record_id, file_path)
+    except Exception as error:
+        # The draft exists from here on, so report its ID with the error
+        error.record_id = record_id
+        raise
+    finally:
+        if download_dir:
+            shutil.rmtree(download_dir)
+
+    note = f"{base_url.removesuffix('/api')}/uploads/{record_id}"
+    print(f"  Draft URL: {note}")
+    if sandbox_id:
+        print("  After publishing, replace in the repository:")
+        print(f"    sandbox.zenodo.org/records/{sandbox_id}/")
+        print(f"    with {host}/records/{record_id}/")
+    return Result(config_path, status, record_id, note)
+
+
+def describe_error(error):
+    """Turn an exception into a one-line message for the summary."""
+    response = getattr(error, "response", None)
+    if response is not None:
+        return f"HTTP {response.status_code}: {response.text[:300]}"
+    return str(error) or type(error).__name__
+
+
+def print_summary(results, environment):
+    """Print one line per config and how many configs ended in each state."""
+    print(f"\nSummary ({environment} Zenodo)")
+    width = max(len(result.config.name) for result in results)
+    for result in results:
+        print(
+            f"  {result.config.name:<{width}}  {result.status:<11}  "
+            f"{result.record_id or '-':<9}  {result.note}"
         )
-        response.raise_for_status()
+    counts = {}
+    for result in results:
+        counts[result.status] = counts.get(result.status, 0) + 1
+    print("  " + ", ".join(f"{count} {status}" for status, count in counts.items()))
 
-        # Compare checksums to make sure the file arrived intact
-        md5 = hashlib.md5()
-        with file_path.open("rb") as f:
-            for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                md5.update(chunk)
-        if response.json()["checksum"] != f"md5:{md5.hexdigest()}":
-            raise RuntimeError(f"Checksum mismatch, upload of {file_path} is broken")
 
-        # URL format used in data/versions.csv
-        host = base_url.removeprefix("https://").removesuffix("/api")
-        print(f"Uploaded: {host}/records/{record_id}/files/{file_path.name}")
+def main():
+    """Process each config given on the command line and print a summary."""
+    args = parse_args()
+    environment = "production" if args.production else "sandbox"
+    base_url = "https://zenodo.org/api" if args.production else SANDBOX_API
 
-print(f"Draft URL: {base_url.removesuffix('/api')}/uploads/{record_id}")
+    token = get_token(environment, required=not args.dry_run)
+    headers = {"Authorization": f"Bearer {token}"}
 
-if args.from_sandbox:
-    shutil.rmtree(download_dir)
-    host = base_url.removeprefix("https://").removesuffix("/api")
-    print("After publishing, replace in the repository:")
-    print(f"  sandbox.zenodo.org/records/{args.from_sandbox}/")
-    print(f"  with {host}/records/{record_id}/")
+    with DEFAULTS_FL.open() as f:
+        defaults = yaml.safe_load(f)
+
+    if args.dry_run:
+        print("Dry run: nothing is changed on Zenodo or in the configs.\n")
+
+    results = []
+    for config_path in args.configs:
+        print(f"== {config_path.name}")
+        try:
+            result = process(
+                config_path, args, environment, base_url, headers, defaults
+            )
+        except (
+            ConfigError,
+            requests.RequestException,
+            yaml.YAMLError,
+            RuntimeError,
+            OSError,
+            KeyError,
+            ValueError,
+        ) as error:
+            record_id = getattr(error, "record_id", None)
+            result = Result(config_path, "FAILED", record_id, describe_error(error))
+            print(f"  Error: {result.note}")
+            if record_id and (args.upload or args.new_version):
+                # Rerunning would skip the config, as it has a record ID now
+                print(
+                    f"  Draft {record_id} may be missing files: upload them on "
+                    f"{base_url.removesuffix('/api')}/uploads/{record_id}, or "
+                    f"delete the draft there, clear {environment}_record_id "
+                    "in the config and run again."
+                )
+        results.append(result)
+        if result.status == "FAILED" and args.stop_on_error:
+            break
+
+    print_summary(results, environment)
+    if any(result.status == "FAILED" for result in results):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
 
 
 # # # Technically, it is possible to publish a record automatically

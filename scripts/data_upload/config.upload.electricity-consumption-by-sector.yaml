@@ -6,7 +6,7 @@
 # Left empty: the files are taken from the Sandbox record with --from-sandbox.
 files: []
 
-# Copy the record ID printed by --upload or --new-version here
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id: "582014"
   production_record_id:

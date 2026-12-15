@@ -127,7 +127,9 @@ For production, additionally specify `--production`:
 python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --upload
 ```
 
-The script creates a draft record, uploads the files and checks that they arrived intact. Copy the printed record ID into the YAML configuration. **Publication must be completed manually** through the Zenodo web interface after reviewing the metadata and uploaded files.
+The script creates a draft record, uploads the files and checks that they arrived intact. It writes the ID of the new record into the YAML configuration, so running the same command again skips that dataset instead of creating a duplicate record. **Publication must be completed manually** through the Zenodo web interface after reviewing the metadata and uploaded files.
+
+Add `--dry-run` to any command to check the configurations and see what would be done, without changing anything on Zenodo or in the configurations.
 
 ### Uploading a new version of a dataset
 
@@ -137,7 +139,7 @@ To upload changed files as a new version of an existing record, update the files
 python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --new-version
 ```
 
-The new version gets its own record ID, which should replace the old one in the configuration. Add a new row for it to `data/versions.csv` rather than editing the existing one.
+The new version gets its own record ID, which the script writes into the configuration in place of the old one. Add a new row for it to `data/versions.csv` rather than editing the existing one.
 
 ### Updating dataset metadata
 
@@ -174,6 +176,19 @@ python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{d
 # add a later Sandbox version of the same dataset as a new version
 python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --new-version --from-sandbox 582009
 ```
+
+### Uploading several datasets at once
+
+The script accepts several configurations, for example with a shell wildcard. `config.upload.defaults.yaml` is ignored. Given without an ID, `--from-sandbox` takes the files from each configuration's `sandbox_record_id`, so all Sandbox datasets can be moved in one go:
+
+```bash
+# Check first: lists the files that would be copied, changes nothing
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox --dry-run
+
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox
+```
+
+Put the configurations before `--from-sandbox`, as an argument directly after it is read as a Sandbox record ID. Configurations that already have a record ID are skipped. A failing configuration does not stop the others unless `--stop-on-error` is given, and a summary of all configurations is printed at the end. If a file upload fails after the draft was created, the record ID is still saved in the configuration: upload the missing files on the Zenodo site, or delete the draft, clear the ID and run the command again.
 
 After publishing, replace the Sandbox URLs in `data/versions.csv`, `rules/retrieve.smk` and `configs/bundle_config.yaml` as printed by the script. Before copying data from third parties (for example the PyPSA-Earth bundles), check that the licence allows it.
 
