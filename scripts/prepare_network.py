@@ -244,6 +244,20 @@ def average_every_nhours(n, offset):
     # letters is deprecated in future versions of pandas.
     # For example 24H is deprecated. Instead, 24h is allowed.
 
+    native_timestep = n.meta.get("modelblocks_hydro_timestep_seconds")
+    if native_timestep is not None:
+        duration = pd.Timedelta(offset.casefold())
+        native = pd.Timedelta(seconds=native_timestep)
+        step = n.snapshots[1] - n.snapshots[0]
+        if (
+            native % duration != pd.Timedelta(0)
+            or n.snapshots[0].floor(duration) != n.snapshots[0]
+            or (n.snapshots[-1] + step).floor(duration) != n.snapshots[-1] + step
+        ):
+            raise ValueError(
+                "ModelBlocks hydro requires complete chronological aggregation intervals dividing the native hydrological timestep"
+            )
+
     logger.info(f"Resampling the network to {offset}")
     m = n.copy(snapshots=[])
 
@@ -261,6 +275,10 @@ def average_every_nhours(n, offset):
 
 
 def apply_time_segmentation(n, segments, solver_name):
+    if n.meta.get("modelblocks_hydro_timestep_seconds") is not None:
+        raise ValueError(
+            "Time segmentation is not supported with ModelBlocks hydro routing"
+        )
     logger.info(f"Aggregating time series to {segments} segments.")
     try:
         import tsam.timeseriesaggregation as tsam

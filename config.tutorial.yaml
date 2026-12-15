@@ -63,6 +63,17 @@ atlite:
     # module: era5
     cutout-2013-era5-tutorial: {}
 
+modules:
+  hydropower:
+    config_path: configs/modules/hydropower.yaml
+    version:      # Set to a release providing the cascade interface
+    repository: modelblocks-org/module_hydropower
+    commit:      # Optional alternative to a release version
+    scenario: historical
+    hydraulic_parameters:      # Optional reviewed hydraulic parameter CSV
+    routing_case: zero_lag
+    cyclic_delay: false
+
 renewable:
   onwind:
     cutout: cutout-2013-era5-tutorial
@@ -82,6 +93,7 @@ renewable:
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
     cascading:
       enable: false
+      backend: legacy
       topology:
       topology_generation:
         enable: false

@@ -127,13 +127,24 @@ def get_load_shedding_capacity(n, safety_margin=1.2):
 
 
 def prepare_network(n, solve_opts, config):
+    # ModelBlocks water flows use volume units, not electrical power units.
+    water_buses = n.buses.index[n.buses.unit.eq("1000 m3/h")]
+    water_generators = n.generators.index[n.generators.bus.isin(water_buses)]
+    if len(water_buses) and solve_opts.get("nhours"):
+        raise ValueError(
+            "Rescaling a truncated year is not supported with ModelBlocks hydro"
+        )
+
     if "clip_p_max_pu" in solve_opts:
         for df in (
             n.generators_t.p_max_pu,
             n.generators_t.p_min_pu,
             n.storage_units_t.inflow,
         ):
-            df.where(df > solve_opts["clip_p_max_pu"], other=0.0, inplace=True)
+            columns = df.columns.difference(water_generators, sort=False)
+            df.loc[:, columns] = df.loc[:, columns].where(
+                df.loc[:, columns] > solve_opts["clip_p_max_pu"], other=0.0
+            )
 
     if "lv_limit" in n.global_constraints.index:
         n.line_volume_limit = n.global_constraints.at["lv_limit", "constant"]
@@ -142,24 +153,29 @@ def prepare_network(n, solve_opts, config):
     if solve_opts.get("load_shedding"):
         required_p_nom = get_load_shedding_capacity(n, safety_margin=1.2)
         n.add("Carrier", "load shedding", color="#dd2e23", nice_name="Load shedding")
+        buses = n.buses.index.difference(water_buses, sort=False)
         n.add(
             "Generator",
-            n.buses.index,
+            buses,
             " load shedding",
-            bus=n.buses.index,
+            bus=buses,
             carrier="load shedding",
             sign=1,
             marginal_cost=solve_opts.get("load_shedding") * 1000,  # convert to Eur/MWh
-            p_nom=required_p_nom.reindex(n.buses.index, fill_value=0.5e6),
+            p_nom=required_p_nom.reindex(buses, fill_value=0.5e6),
         )
 
     if solve_opts.get("noisy_costs"):
         for t in n.iterate_components():
             if "marginal_cost" in t.df:
                 np.random.seed(174)
-                t.df["marginal_cost"] += 1e-2 + 2e-3 * (
-                    np.random.random(len(t.df)) - 0.5
-                )
+                noise = 1e-2 + 2e-3 * (np.random.random(len(t.df)) - 0.5)
+                if len(water_buses):
+                    # Do not apply a power-based cost perturbation to water volumes.
+                    bus = t.df.get("bus0", t.df.get("bus"))
+                    if bus is not None:
+                        noise[bus.isin(water_buses).to_numpy()] = 0.0
+                t.df["marginal_cost"] += noise
 
         for t in n.iterate_components(["Line", "Link"]):
             np.random.seed(123)

@@ -825,6 +825,18 @@ rule build_renewable_profiles:
 
 
 HYDRO_CASCADE = config["renewable"]["hydro"].get("cascading", {})
+HYDRO_CASCADE_BACKEND = HYDRO_CASCADE.get("backend", "legacy")
+if HYDRO_CASCADE_BACKEND not in ("legacy", "modelblocks"):
+    raise ValueError(f"Unknown hydro cascading backend: {HYDRO_CASCADE_BACKEND}")
+MODEL_BLOCKS_HYDRO = (
+    HYDRO_CASCADE.get("enable", False) and HYDRO_CASCADE_BACKEND == "modelblocks"
+)
+
+if MODEL_BLOCKS_HYDRO:
+
+    include: "rules/modules/hydropower.smk"
+
+
 HYDRO_CASCADE_EXPLICIT_TOPOLOGY = HYDRO_CASCADE.get("topology")
 HYDRO_CASCADE_TOPOLOGY_GENERATION = HYDRO_CASCADE.get("topology_generation", {})
 HYDRO_CASCADE_GENERATED_TOPOLOGY = f"resources/{RDIR}hydro_cascade_topology.csv"
@@ -872,7 +884,11 @@ HYDRO_CASCADE_TOPOLOGY_AMBIGUITIES = (
     f"resources/{RDIR}hydro_cascade_topology_ambiguities.csv"
 )
 
-if HYDRO_CASCADE.get("enable", False) and not HYDRO_CASCADE_TOPOLOGY:
+if (
+    HYDRO_CASCADE.get("enable", False)
+    and not MODEL_BLOCKS_HYDRO
+    and not HYDRO_CASCADE_TOPOLOGY
+):
     raise ValueError(
         "renewable.hydro.cascading.topology must be configured "
         "when cascading hydro is enabled."
@@ -904,7 +920,7 @@ if HYDRO_CASCADE_TOPOLOGY_GENERATION.get("enable", False):
             "scripts/build_hydro_cascade_topology.py"
 
 
-if HYDRO_CASCADE.get("enable", False):
+if HYDRO_CASCADE.get("enable", False) and not MODEL_BLOCKS_HYDRO:
 
     rule build_hydro_cascade_profile:
         params:
@@ -971,6 +987,12 @@ def hydro_cascade_inputs(include_profile=True):
     """Return optional inputs required when cascading hydro is enabled."""
     if not HYDRO_CASCADE.get("enable", False):
         return {}
+
+    if MODEL_BLOCKS_HYDRO:
+        return {
+            f"modelblocks_{table}": f"{HYDRO_TABLES}/cascade_{table}.parquet"
+            for table in ("resources", "turbines", "transfers", "local_inflow")
+        }
 
     inputs = {"hydro_cascade_topology": HYDRO_CASCADE_TOPOLOGY}
 

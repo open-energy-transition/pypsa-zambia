@@ -48,6 +48,17 @@ snapshots:
   end: "2014-01-01"
   inclusive: "left" # end is not inclusive
 
+modules:
+  hydropower:
+    config_path: configs/modules/hydropower.yaml
+    version:      # Set to a release providing the cascade interface
+    repository: modelblocks-org/module_hydropower
+    commit:      # Optional alternative to a release version
+    scenario: historical
+    hydraulic_parameters:      # Optional reviewed hydraulic parameter CSV
+    routing_case: zero_lag
+    cyclic_delay: false
+
 results_dir: results/ # solved networks and sector postprocessing (RESDIR in Snakefile)
 summary_dir: results/ # summaries, plots, and copied configs (SDIR in Snakefile)
 
@@ -467,6 +478,7 @@ renewable:
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
     cascading:
       enable: false
+      backend: legacy # legacy or modelblocks
       topology:
       topology_generation:
         enable: false

@@ -782,6 +782,47 @@ The current automatic cascade topology workflow identifies reservoir
 hydropower plants, matching the reservoir-only downstream cascade
 representation. Run-of-river plants are outside the current scope.
 
+### Experimental ModelBlocks cascade backend
+
+```yaml
+--8<-- "configtables/snippets/modules.yaml"
+```
+
+{{ read_csv('configtables/modules.csv') }}
+
+Set `renewable.hydro.cascading.enable: true` and `backend: modelblocks` to
+import the native hydropower module via Snakemake. Set `modules.hydropower.version`
+to a compatible release or `modules.hydropower.commit` to an exact commit SHA.
+Provide the native module configuration through `modules.hydropower.config_path`
+and select the scenario and routing case. See [ModelBlocks integration](modelblocks-integration.md)
+for the reusable integration pattern. Disable legacy topology generation
+and remove any explicit legacy topology. The existing backend remains the
+default.
+
+The electricity workflow exports its own powerplant inventory and country
+shapes. The module returns the physical resources, turbines, transfers and
+local inflow tables. Plant identity is retained through electrical clustering;
+water-volume stores and turbine links are then added to the clustered network.
+All turbines sharing a hydraulic resource use the same store. Only complete,
+connected cascades with resolved transfers are selected; other plants retain
+standard hydro modelling. Reported storage durations and available head
+estimates are not observations of active storage. A reviewed parameter table
+can be supplied through `modules.hydropower.hydraulic_parameters`.
+
+The prototype supports fixed turbine capacities and regular chronological
+snapshots dividing the native inflow interval. All requested snapshots must
+have valid local inflow and receiving-time delivery fractions. Reservoir
+cyclicity is inherited from the storage units. Initial noncyclic storage can
+be converted from hydraulic energy for single-plant reservoirs; a shared
+reservoir requires an explicit common volume for nonzero initial storage.
+With `cyclic_delay: false`, the initial water in transit is zero and releases
+arriving after the horizon leave the represented period. With
+`cyclic_delay: true`, releases wrap around the horizon. Neither option
+represents observed pre-horizon release history. Time segmentation is not
+supported. The existing hydro multiplier is applied to uncorrected module
+inflows only; module bias correction must not be combined with a second
+non-unit multiplier.
+
 ## Power Plant Data
 
 PyPSA-Earth populates generators from the global
