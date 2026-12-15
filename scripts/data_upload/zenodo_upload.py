@@ -14,18 +14,22 @@ Setup
 1. Generate an API token under My Account > Applications with the required
    permissions. See https://developers.zenodo.org/#authentication.
 
-2. Store the tokens in `scripts/data_upload/.zenodo.ini`:
-
-   [sandbox]
-   access_token = your-sandbox-token
-
-   [production]
-   access_token = your-production-token
-
-   Alternatively, export the corresponding environment variable:
+2. Provide the tokens as environment variables. The script reads them only
+   from the environment, so they never have to be written into the code or
+   the configs. Sandbox and production need separate tokens:
 
    export SANDBOX_ACCESS_TOKEN="your-sandbox-token"
    export ZENODO_ACCESS_TOKEN="your-production-token"
+
+   To keep them between terminal sessions, put the same lines (without
+   `export`) into a `.env` file in the repository root, which git ignores:
+
+   SANDBOX_ACCESS_TOKEN=your-sandbox-token
+   ZENODO_ACCESS_TOKEN=your-production-token
+
+   and load it into the terminal before running the script:
+
+   set -a; source .env; set +a
 
 3. Prepare a YAML configuration file following the provided example.
 
@@ -51,8 +55,7 @@ python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.
 Notes
 -----
 - Sandbox and production require separate API tokens.
-- Do not add quotes around token values in `.zenodo.ini`.
-- Keep `.zenodo.ini` excluded from version control.
+- Never commit `.env`; it is listed in `.gitignore`.
 - Use `--upload` only when creating a new record, and `--new-version` to
   upload new files to an existing record.
 - Existing records are identified by their IDs in the YAML configuration.
@@ -77,7 +80,6 @@ Notes
 """
 
 import argparse
-import configparser
 import datetime
 import hashlib
 import os
@@ -93,7 +95,6 @@ import yaml
 
 # Paths are relative to the repository root, so the script works from any folder
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TOKEN_FL = REPO_ROOT / "scripts/data_upload/.zenodo.ini"
 DEFAULTS_FL = REPO_ROOT / "scripts/data_upload/config.upload.defaults.yaml"
 SANDBOX_API = "https://sandbox.zenodo.org/api"
 RDM_JSON = "application/vnd.inveniordm.v1+json"
@@ -177,25 +178,20 @@ def parse_args():
 
 
 def get_token(environment, required):
-    """Read the Zenodo token from .zenodo.ini or the environment."""
+    """Read the Zenodo token from the environment."""
     token_env = (
         "ZENODO_ACCESS_TOKEN" if environment == "production" else "SANDBOX_ACCESS_TOKEN"
     )
-    # Zenodo token can be put into a configuration file
-    # or defined in the terminal as an environment variable
-    credentials = configparser.ConfigParser()
-    credentials.read(TOKEN_FL)
-
-    token = credentials.get(environment, "access_token", fallback=None)
-    token = token or os.getenv(token_env)
+    token = os.getenv(token_env)
 
     if not token:
         message = (
-            f"Zenodo {environment} access token is not configured. "
-            f"Provide it in {TOKEN_FL} or export {token_env}."
+            f"{token_env} is not set. Export it, or add it to .env in the "
+            "repository root and run: set -a; source .env; set +a"
         )
         if required:
-            raise RuntimeError(message)
+            # A plain message instead of a traceback, as this is a setup step
+            raise SystemExit(f"Error: {message}")
         print(f"Warning: {message}\n")
     return token
 

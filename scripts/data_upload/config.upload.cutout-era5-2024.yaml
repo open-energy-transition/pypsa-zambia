@@ -9,7 +9,7 @@ files: []
 # Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id: "499392"
-  production_record_id:
+  production_record_id: "25230003"
 
 metadata:
   title: "PyPSA-Zambia 2024 Weather Cutout"

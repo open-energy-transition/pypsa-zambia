@@ -37,7 +37,7 @@ doc/*.vscode/settings.json
 CLAUDE.md
 
 # credential files
-scripts/data_upload/.zenodo.ini
+.env
 
 # Untracked folders (and files within)
 bak

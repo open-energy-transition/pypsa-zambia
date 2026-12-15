@@ -104,7 +104,14 @@ entry after reviewing your contribution.
 
 PyPSA-Zambia uses [Zenodo](https://zenodo.org/) to store open datasets and ensure their long-term availability and reproducibility. Dataset upload can be automated through a Python script.
 
-To run this automation for the first time, you'll need to configure Zenodo API authentication following the instructions in `scripts/data_upload/zenodo_upload.py`.
+To run this automation for the first time, you'll need to configure Zenodo API authentication. Generate a personal access token on [Zenodo](https://zenodo.org/account/settings/applications/) (and a separate one on [Zenodo Sandbox](https://sandbox.zenodo.org/account/settings/applications/) for testing) and provide it as an environment variable, which is the only place the script reads it from:
+
+```bash
+export ZENODO_ACCESS_TOKEN="your-production-token"
+export SANDBOX_ACCESS_TOKEN="your-sandbox-token"
+```
+
+To keep the tokens between terminal sessions, store the same assignments (without `export`) in a `.env` file in the repository root, which is excluded from version control, and load it before running the script with `set -a; source .env; set +a`. See the docstring of `scripts/data_upload/zenodo_upload.py` for details.
 
 ### Preparing a dataset
 
