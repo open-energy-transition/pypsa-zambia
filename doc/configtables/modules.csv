@@ -1,0 +1,4 @@
+,Unit,Values,Description
+module_name,--,dict,Settings for an integrated workflow module.
+-- config_path,--,path,Native module configuration file.
+-- version,--,str,Published module release version.

@@ -140,6 +140,17 @@ Default paths for solved networks, summaries, and plots. Top-level keys at the e
 
 {{ read_csv('configtables/output-paths.csv') }}
 
+## External modules
+
+```yaml
+--8<-- "configtables/snippets/modules.yaml"
+```
+
+{{ read_csv('configtables/modules.csv') }}
+
+See [ModelBlocks integration](modelblocks-integration.md) for the architecture,
+versioning conventions and procedure for integrating additional modules.
+
 ## Data retrieval
 
 Switches in ``enable`` for downloading databundles, OSM data, cutouts, and building inputs locally. Set most retrieve flags to ``true`` for the first run.

@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Establish a common ModelBlocks integration convention using native Snakemake modules, release-pinned configurations and module-specific adapters. Require Snakemake 9.19 or newer, consistent with PyPSA-Eur.
+
 * Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. See [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
 
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).

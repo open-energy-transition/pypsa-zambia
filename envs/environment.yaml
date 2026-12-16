@@ -22,7 +22,7 @@ dependencies:
 - xlrd
 - openpyxl
 - seaborn
-- snakemake-minimal>=8.26.0
+- snakemake-minimal>=9.19
 - snakemake-storage-plugin-http>=0.3
 - snakemake-storage-plugin-cached-http >=0.2.1
 - memory_profiler
