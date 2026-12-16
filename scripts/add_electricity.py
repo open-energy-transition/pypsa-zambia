@@ -586,6 +586,7 @@ def attach_wind_and_solar(
     -------
     None
     """
+    carriers = set(carriers) - {"hydro"}
     _add_missing_carriers_from_costs(n, costs, carriers)
 
     df = ppl.rename(columns={"country": "Country"}).copy()
@@ -597,9 +598,6 @@ def attach_wind_and_solar(
     countries = snakemake.params.countries
 
     for carrier in carriers:
-        if carrier == "hydro":
-            continue
-
         with xr.open_dataset(getattr(input_files, "profile_" + carrier)) as ds:
             if ds.indexes["bus"].empty:
                 continue
@@ -959,7 +957,7 @@ def attach_hydro(
     if "hydro" not in snakemake.params.renewable:
         return
     c = snakemake.params.renewable["hydro"]
-    carriers = c.get("carriers", ["ror", "PHS", "hydro"])
+    carriers = c.get("carriers", ["run_of_river", "PHS", "reservoir"])
 
     _add_missing_carriers_from_costs(n, costs, carriers)
 
@@ -980,9 +978,9 @@ def attach_hydro(
 
     # Map technology to carrier before aggregation
     tech_to_carrier = {
-        "Run-Of-River": "ror",
+        "Run-Of-River": "run_of_river",
         "Pumped Storage": "PHS",
-        "Reservoir": "hydro",
+        "Reservoir": "reservoir",
     }
     ppl["carrier"] = ppl["technology"].map(tech_to_carrier)
 
@@ -1009,7 +1007,7 @@ def attach_hydro(
     # plant_id acts as the cascade marker in downstream workflow steps.
     ppl.loc[~cascade_mask, "plant_id"] = ""
 
-    invalid_cascade = ppl.loc[cascade_mask & ppl["carrier"].ne("hydro")]
+    invalid_cascade = ppl.loc[cascade_mask & ppl["carrier"].ne("reservoir")]
     if not invalid_cascade.empty:
         raise ValueError(
             "plant_id is currently supported only for reservoir hydro plants. "
@@ -1032,7 +1030,7 @@ def attach_hydro(
     )
 
     inflow_required = ppl[
-        ppl["carrier"].isin(["ror", "hydro"]) | ppl["technology"].isna()
+        ppl["carrier"].isin(["run_of_river", "reservoir"]) | ppl["technology"].isna()
     ].copy()
 
     inflow_t = pd.DataFrame(index=n.snapshots)
@@ -1084,13 +1082,14 @@ def attach_hydro(
     available_cascade_mask = available_ppl["plant_id"].isin(cascade_plant_ids)
 
     regular_known = available_ppl[
-        ~available_cascade_mask & available_ppl["carrier"].isin(["ror", "hydro"])
+        ~available_cascade_mask
+        & available_ppl["carrier"].isin(["run_of_river", "reservoir"])
     ].copy()
 
     if not regular_known.empty:
         ppl_grouped = aggregate_ppl_by_bus_carrier_year(regular_known)
-        ror = ppl_grouped[ppl_grouped["carrier"] == "ror"]
-        hydro = ppl_grouped[ppl_grouped["carrier"] == "hydro"]
+        ror = ppl_grouped[ppl_grouped["carrier"] == "run_of_river"]
+        hydro = ppl_grouped[ppl_grouped["carrier"] == "reservoir"]
         inflow_agg = aggregate_inflow_by_group(
             regular_known,
             ppl_grouped,
@@ -1102,7 +1101,7 @@ def attach_hydro(
         inflow_agg = pd.DataFrame(index=inflow_t.index)
 
     cascade_hydro = available_ppl[
-        available_cascade_mask & available_ppl["carrier"].eq("hydro")
+        available_cascade_mask & available_ppl["carrier"].eq("reservoir")
     ].copy()
 
     if not cascade_hydro.empty:
@@ -1140,8 +1139,8 @@ def attach_hydro(
         to_be_hydro = tbd[mask_reservoir].copy()
         to_be_ror = tbd[mask_ror].copy()
 
-        to_be_hydro.loc[:, "carrier"] = "hydro"
-        to_be_ror.loc[:, "carrier"] = "ror"
+        to_be_hydro.loc[:, "carrier"] = "reservoir"
+        to_be_ror.loc[:, "carrier"] = "run_of_river"
 
         to_be_ror_grouped = aggregate_ppl_by_bus_carrier_year(to_be_ror)
         to_be_hydro_grouped = aggregate_ppl_by_bus_carrier_year(to_be_hydro)
@@ -1159,13 +1158,13 @@ def attach_hydro(
 
         regular_ror = pd.concat(
             [
-                regular_known[regular_known["carrier"] == "ror"],
+                regular_known[regular_known["carrier"] == "run_of_river"],
                 to_be_ror,
             ]
         )
         regular_hydro = pd.concat(
             [
-                regular_known[regular_known["carrier"] == "hydro"],
+                regular_known[regular_known["carrier"] == "reservoir"],
                 to_be_hydro,
             ]
         )
@@ -1211,7 +1210,7 @@ def attach_hydro(
         hydro = pd.concat([hydro, cascade_hydro], sort=False)
         inflow_agg = pd.concat([inflow_agg, inflow_cascade], axis=1)
 
-    if "ror" in carriers and not ror.empty:
+    if "run_of_river" in carriers and not ror.empty:
         n.add(
             "Generator",
             ror.index,
@@ -1220,7 +1219,7 @@ def attach_hydro(
             p_nom=ror["p_nom"],
             p_nom_extendable=False,
             efficiency=ror["efficiency"],
-            capital_cost=costs.at["ror", "capital_cost"],
+            capital_cost=costs.at["run_of_river", "capital_cost"],
             weight=ror["p_nom"],
             p_max_pu=(
                 inflow_agg[ror.index]
@@ -1232,7 +1231,7 @@ def attach_hydro(
         )
 
         logger.info(
-            f"Added {len(ror)} ror generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
+            f"Added {len(ror)} run-of-river generators with {ror['p_nom'].sum() / 1e3:.2f} GW"
         )
 
     if "PHS" in carriers and not phs.empty:
@@ -1260,7 +1259,7 @@ def attach_hydro(
             f"Added {len(phs)} PHS storage units with {phs['p_nom'].sum() / 1e3:.2f} GW"
         )
 
-    if "hydro" in carriers and not hydro.empty:
+    if "reservoir" in carriers and not hydro.empty:
         hydro_max_hours = c.get("hydro_max_hours")
         hydro_stats = (
             read_csv_nafix(
@@ -1311,14 +1310,14 @@ def attach_hydro(
             p_nom_extendable=False,
             max_hours=hydro_max_hours,
             capital_cost=(
-                costs.at["hydro", "capital_cost"]
+                costs.at["reservoir", "capital_cost"]
                 if c.get("hydro_capital_cost")
                 else 0.0
             ),
-            marginal_cost=costs.at["hydro", "marginal_cost"],
+            marginal_cost=costs.at["reservoir", "marginal_cost"],
             p_max_pu=1.0,  # dispatch
             p_min_pu=0.0,  # store
-            efficiency_dispatch=costs.at["hydro", "efficiency"],
+            efficiency_dispatch=costs.at["reservoir", "efficiency"],
             efficiency_store=0.0,
             cyclic_state_of_charge=True,
             inflow=inflow_agg[hydro.index],

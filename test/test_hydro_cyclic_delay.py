@@ -22,7 +22,7 @@ def test_cyclic_cascade_preserves_delayed_hydraulic_transfers():
     n.set_snapshots(snapshots)
     n.snapshot_weightings.loc[:, :] = 3.0
 
-    for carrier in ["AC", "hydro", "water"]:
+    for carrier in ["AC", "reservoir", "water"]:
         n.add("Carrier", carrier)
 
     for plant, head, inflow in [
@@ -37,7 +37,7 @@ def test_cyclic_cascade_preserves_delayed_hydraulic_transfers():
             "StorageUnit",
             component,
             bus=plant,
-            carrier="hydro",
+            carrier="reservoir",
             p_nom=100.0,
             max_hours=10.0,
             efficiency_dispatch=0.9,

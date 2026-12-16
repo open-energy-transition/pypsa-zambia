@@ -808,7 +808,7 @@ enabling validation against plant-level generation data:
 ```yaml
 electricity:
   disaggregate_powerplants: true
-  exclude_carriers: [coal, oil, hydro, ror, PHS, biomass]
+  exclude_carriers: [coal, oil, reservoir, run_of_river, PHS, biomass]
 ```
 
 The `exclude_carriers` list tells the simplification step which carriers must not
