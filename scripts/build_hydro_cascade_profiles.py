@@ -25,7 +25,6 @@ from atlite import hydro as hydrom
 from build_glofas_profile import (
     align_glofas_inflow_to_snapshots,
     extract_glofas_discharge,
-    resolve_glofas_locations,
 )
 from dask.distributed import Client
 from hydro_cascade import (
@@ -33,7 +32,7 @@ from hydro_cascade import (
     match_cascade_plants_to_powerplants,
     validate_cascade_topology,
 )
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import resolve_glofas_locations, resolve_hydraulic_heads
 
 logger = logging.getLogger(__name__)
 
@@ -372,6 +371,7 @@ def build_glofas_cascade_hydraulic_inflow(
     topology_path,
     multiplier: float = 1.0,
     grid_matching=None,
+    geo_crs="EPSG:4326",
 ):
     """Build local hydraulic inflow from routed GloFAS discharge."""
     topology = pd.read_csv(topology_path)
@@ -388,7 +388,9 @@ def build_glofas_cascade_hydraulic_inflow(
         "travel_time_hours"
     ].astype(float)
 
-    locations = resolve_glofas_locations(glofas, cascade_powerplants, grid_matching)
+    locations = resolve_glofas_locations(
+        glofas, cascade_powerplants, grid_matching, geo_crs=geo_crs
+    )
     warn_shared_glofas_cells(glofas, locations, topology)
     discharge = extract_glofas_discharge(glofas, locations)
 
@@ -416,6 +418,7 @@ def build_glofas_cascade_profile_file(
     hydro_config,
     snapshots,
     output_path,
+    geo_crs="EPSG:4326",
 ):
     """Build and write cascade hydraulic inflow profiles from GloFAS."""
     hydro_powerplants = load_hydro_powerplants(powerplants_path)
@@ -427,6 +430,7 @@ def build_glofas_cascade_profile_file(
         topology_path=topology_path,
         multiplier=hydro_config.get("multiplier", 1.0),
         grid_matching=hydro_config.get("glofas", {}).get("grid_matching"),
+        geo_crs=geo_crs,
     )
 
     hydraulic_inflow = align_glofas_inflow_to_snapshots(hydraulic_inflow, snapshots)
@@ -533,6 +537,7 @@ def build_hydro_cascade_profile_file(
     output_path,
     snapshots=None,
     nprocesses=1,
+    geo_crs="EPSG:4326",
 ):
     """Build a cascade inflow profile using the configured hydrological source."""
     source = hydro_config.get("source", "era5")
@@ -550,6 +555,7 @@ def build_hydro_cascade_profile_file(
             hydro_config=hydro_config,
             snapshots=snapshots,
             output_path=output_path,
+            geo_crs=geo_crs,
         )
         return
 
@@ -587,4 +593,5 @@ if __name__ == "__main__":
         output_path=snakemake.output.profile,
         snapshots=snakemake.config["snapshots"],
         nprocesses=int(snakemake.threads),
+        geo_crs=snakemake.params.geo_crs,
     )
