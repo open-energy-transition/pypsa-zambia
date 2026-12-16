@@ -39,6 +39,8 @@ snapshots:
   end: "2013-03-7"
 
 
+modules: {} # External workflow modules, configured per module
+
 osm:
   clean_osm_data:
     threshold_voltage: 35000

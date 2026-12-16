@@ -12,6 +12,8 @@ sys.path.append("./scripts")
 from pathlib import Path
 from shutil import copyfile, move, unpack_archive
 
+from snakemake.utils import min_version
+
 from _helpers import (
     BASE_DIR,
     branch,
@@ -31,6 +33,7 @@ from retrieve_databundle_light import (
 )
 from scripts.utility_custom_features import load_mining_data, build_mining_raster
 
+min_version("9.19")
 copy_default_files()
 
 EXPAND_HYDRO = False
@@ -126,6 +129,7 @@ def http_storage(url, **kwargs):
     return storage.http(url, **kwargs)
 
 
+include: "rules/modules/common.smk"
 include: "rules/retrieve.smk"
 include: "rules/postprocessing.smk"
 # fmt: off

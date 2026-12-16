@@ -89,6 +89,7 @@ def main():
         "run": ["run"],
         "scenario": ["scenario"],
         "snapshots": ["snapshots"],
+        "modules": ["modules"],
         "crs": ["crs"],
         "data": ["data"],
         "augmented_line_connection": ["augmented_line_connection"],
