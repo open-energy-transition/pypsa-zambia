@@ -9,7 +9,7 @@ files: []
 # Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id: "582000"
-  production_record_id:
+  production_record_id: "25238454"
 
 metadata:
   title: "Zambia Total Electricity Exports"

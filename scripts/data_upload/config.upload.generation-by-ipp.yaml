@@ -9,7 +9,7 @@ files: []
 # Filled in by --upload and --new-version; a set ID makes --upload skip the config
 zenodo:
   sandbox_record_id: "573456"
-  production_record_id:
+  production_record_id: "25238357"
 
 # The Sandbox file is named 'Electricity generation from independent power
 # producers (GWh) 2013-2025.csv' (not generation-by-ipp.csv as in versions.csv)
