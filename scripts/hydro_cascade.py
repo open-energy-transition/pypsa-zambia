@@ -325,6 +325,64 @@ def match_cascade_plants_to_powerplants(
     return plants
 
 
+def add_hydraulic_store(
+    n, resource_id, capacity, cyclic, build_year=0, lifetime=math.inf
+):
+    """Add one storage resource, in the hydraulic units selected by the caller."""
+    water_bus = f"{resource_id} water"
+    store = f"{resource_id} reservoir"
+    for carrier in ("water", "reservoir"):
+        if carrier not in n.carriers.index:
+            n.add("Carrier", carrier)
+    n.add("Bus", water_bus, carrier="water")
+    n.add(
+        "Store",
+        store,
+        bus=water_bus,
+        carrier="reservoir",
+        e_nom=capacity,
+        e_cyclic=cyclic,
+        build_year=build_year,
+        lifetime=lifetime,
+    )
+    return water_bus, store
+
+
+def add_hydraulic_turbine(
+    n,
+    plant_id,
+    water_bus,
+    electricity_bus,
+    p_nom,
+    conversion,
+    capital_cost=0.0,
+    marginal_cost=0.0,
+    build_year=0,
+    lifetime=math.inf,
+    carrier="reservoir",
+):
+    """Add a turbine with electrical capacity and a hydraulic conversion factor."""
+    turbine = f"{plant_id} turbine"
+    n.add(
+        "Link",
+        turbine,
+        bus0=water_bus,
+        bus1=electricity_bus,
+        bus2="",
+        carrier=carrier,
+        p_nom=p_nom / conversion,
+        efficiency=conversion,
+        efficiency2=1.0,
+        delay2=0.0,
+        cyclic_delay2=True,
+        capital_cost=capital_cost * conversion,
+        marginal_cost=marginal_cost * conversion,
+        build_year=build_year,
+        lifetime=lifetime,
+    )
+    return turbine
+
+
 def add_cascade_hydro_reservoir(
     n: pypsa.Network,
     plant_id: str,
@@ -351,48 +409,20 @@ def add_cascade_hydro_reservoir(
     if electricity_bus not in n.buses.index:
         raise ValueError(f"Electricity bus '{electricity_bus}' does not exist.")
 
-    water_bus = f"{plant_id} water"
-    store = f"{plant_id} reservoir"
-    turbine = f"{plant_id} turbine"
-
-    if "water" not in n.carriers.index:
-        n.add("Carrier", "water")
-    if "reservoir" not in n.carriers.index:
-        n.add("Carrier", "reservoir")
-
-    n.add(
-        "Bus",
+    water_bus, store = add_hydraulic_store(
+        n, plant_id, p_nom * max_hours, cyclic, build_year, lifetime
+    )
+    turbine = add_hydraulic_turbine(
+        n,
+        plant_id,
         water_bus,
-        carrier="water",
-    )
-
-    n.add(
-        "Store",
-        store,
-        bus=water_bus,
-        carrier="reservoir",
-        e_nom=p_nom * max_hours,
-        e_cyclic=cyclic,
-        build_year=build_year,
-        lifetime=lifetime,
-    )
-
-    n.add(
-        "Link",
-        turbine,
-        bus0=water_bus,
-        bus1=electricity_bus,
-        bus2="",
-        carrier="reservoir",
-        p_nom=p_nom / efficiency_dispatch,
-        efficiency=efficiency_dispatch,
-        efficiency2=1.0,
-        delay2=0.0,
-        cyclic_delay2=True,
-        capital_cost=capital_cost * efficiency_dispatch,
-        marginal_cost=marginal_cost * efficiency_dispatch,
-        build_year=build_year,
-        lifetime=lifetime,
+        electricity_bus,
+        p_nom,
+        efficiency_dispatch,
+        capital_cost,
+        marginal_cost,
+        build_year,
+        lifetime,
     )
 
     return {
@@ -400,6 +430,69 @@ def add_cascade_hydro_reservoir(
         "store": store,
         "turbine": turbine,
     }
+
+
+def connect_hydraulic_resources(
+    n,
+    upstream_resource_id,
+    downstream_resource_id,
+    turbines,
+    travel_time_hours,
+    downstream_energy_ratio=1.0,
+    spill_cost=0.0,
+    cyclic_delay=False,
+    delivery_fraction=None,
+):
+    """Route all turbine and spill releases from one resource to another."""
+    upstream_water_bus = f"{upstream_resource_id} water"
+    downstream_water_bus = f"{downstream_resource_id} water"
+    spill = f"{upstream_resource_id} spill"
+    n.links.loc[turbines, "bus2"] = downstream_water_bus
+    n.links.loc[turbines, "efficiency2"] = downstream_energy_ratio
+    n.links.loc[turbines, "delay2"] = travel_time_hours
+    n.links.loc[turbines, "cyclic_delay2"] = cyclic_delay
+    n.add(
+        "Link",
+        spill,
+        bus0=upstream_water_bus,
+        bus1=downstream_water_bus,
+        bus2="",
+        efficiency2=1.0,
+        delay2=0.0,
+        cyclic_delay2=True,
+        carrier="reservoir",
+        p_nom=float("inf"),
+        efficiency=downstream_energy_ratio,
+        marginal_cost=spill_cost,
+        delay=travel_time_hours,
+        cyclic_delay=cyclic_delay,
+    )
+    if delivery_fraction is not None:
+        fraction = delivery_fraction * downstream_energy_ratio
+        for turbine in turbines:
+            n.links_t.efficiency2[turbine] = fraction
+        n.links_t.efficiency[spill] = fraction
+    return spill
+
+
+def add_terminal_hydraulic_spill(
+    n, resource_id, spill_cost=0.0, build_year=0, lifetime=math.inf
+):
+    """Allow water to leave the last represented resource."""
+    spill = f"{resource_id} terminal spill"
+    n.add(
+        "Generator",
+        spill,
+        bus=f"{resource_id} water",
+        carrier="water",
+        sign=-1.0,
+        p_nom=float("inf"),
+        p_nom_extendable=False,
+        marginal_cost=spill_cost,
+        build_year=build_year,
+        lifetime=lifetime,
+    )
+    return spill
 
 
 def connect_hydro_reservoirs(
@@ -427,7 +520,6 @@ def connect_hydro_reservoirs(
     upstream_water_bus = f"{upstream_plant_id} water"
     downstream_water_bus = f"{downstream_plant_id} water"
     turbine = f"{upstream_plant_id} turbine"
-    spill = f"{upstream_plant_id} spill"
 
     if upstream_water_bus not in n.buses.index:
         raise ValueError(f"Upstream water bus '{upstream_water_bus}' does not exist.")
@@ -440,26 +532,15 @@ def connect_hydro_reservoirs(
     if turbine not in n.links.index:
         raise ValueError(f"Upstream turbine '{turbine}' does not exist.")
 
-    n.links.loc[turbine, "bus2"] = downstream_water_bus
-    n.links.loc[turbine, "efficiency2"] = downstream_energy_ratio
-    n.links.loc[turbine, "delay2"] = travel_time_hours
-    n.links.loc[turbine, "cyclic_delay2"] = cyclic_delay
-
-    n.add(
-        "Link",
-        spill,
-        bus0=upstream_water_bus,
-        bus1=downstream_water_bus,
-        bus2="",
-        efficiency2=1.0,
-        delay2=0.0,
-        cyclic_delay2=True,
-        carrier="reservoir",
-        p_nom=float("inf"),
-        efficiency=downstream_energy_ratio,
-        marginal_cost=spill_cost,
-        delay=travel_time_hours,
-        cyclic_delay=cyclic_delay,
+    spill = connect_hydraulic_resources(
+        n,
+        upstream_plant_id,
+        downstream_plant_id,
+        [turbine],
+        travel_time_hours,
+        downstream_energy_ratio,
+        spill_cost,
+        cyclic_delay,
     )
 
     return {
@@ -643,19 +724,12 @@ def materialize_cascade_storage_units(
         row = static.loc[component]
         spill_cost = row.get("spill_cost", 0.0)
         spill_cost = 0.0 if pd.isna(spill_cost) else float(spill_cost)
-        spill = f"{plant_id} terminal spill"
-
-        n.add(
-            "Generator",
-            spill,
-            bus=components[plant_id]["water_bus"],
-            carrier="water",
-            sign=-1.0,
-            p_nom=float("inf"),
-            p_nom_extendable=False,
-            marginal_cost=spill_cost,
-            build_year=int(row.get("build_year", 0)),
-            lifetime=float(row.get("lifetime", math.inf)),
+        spill = add_terminal_hydraulic_spill(
+            n,
+            plant_id,
+            spill_cost,
+            int(row.get("build_year", 0)),
+            float(row.get("lifetime", math.inf)),
         )
 
         components[plant_id]["spill"] = spill

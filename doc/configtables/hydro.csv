@@ -16,3 +16,7 @@ normalization,--,dict,"When specified, it describes how to normalize hydro time 
 --year,--,year,"(optional) Specify the desired year to be used for normalization, the default value corresponds to the cutout weather year"
 multiplier,--,float,"Multiplier factor of the rescaling process (default 1.0)"
 hydro_min_inflow_pu,hours,float,"Minimum energy-to-capacity ratio used to classify hydropower plants with missing technology information: values above this threshold are treated as reservoir plants, while smaller values are classified as run-of-river."
+
+cascading,--,dict,Hydraulic cascade settings.
+-- enable,--,bool,Enable explicit hydraulic cascading.
+-- backend,--,"legacy, modelblocks",Select the existing cascading implementation or the experimental ModelBlocks consumer.

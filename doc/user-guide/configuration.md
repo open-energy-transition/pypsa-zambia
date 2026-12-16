@@ -148,7 +148,7 @@ Default paths for solved networks, summaries, and plots. Top-level keys at the e
 
 {{ read_csv('configtables/modules.csv') }}
 
-The `modules` section selects the version and native configuration file of each integrated module. It is empty until a module is introduced and does not activate a workflow by itself. Module-specific settings remain in separate files under `configs/modules/`. See [ModelBlocks integration](modelblocks-integration.md) for the integration procedure and versioning conventions.
+The `modules` section selects the version and native configuration file of each integrated module. Registering a module here does not activate its workflow. Module-specific settings remain in separate files under `configs/modules/`. See [ModelBlocks integration](modelblocks-integration.md) for the integration procedure and versioning conventions.
 
 ## Data retrieval
 
@@ -791,6 +791,32 @@ transfers, cannot be inferred automatically.
 The current automatic cascade topology workflow identifies reservoir
 hydropower plants, matching the reservoir-only downstream cascade
 representation. Run-of-river plants are outside the current scope.
+
+### Experimental ModelBlocks cascade backend
+
+Set `renewable.hydro.cascading.enable: true` and `backend: modelblocks` to import the hydropower module via Snakemake. Disable legacy topology generation and clear any explicit legacy topology. The existing backend remains the default. The [external module configuration](#external-modules) selects the native module settings, routing case, reservoir parameters and version. During development, the repository and exact commit are temporarily pinned to the fork providing the cascade interface; remove these overrides once an official release includes cascading. See [ModelBlocks integration](modelblocks-integration.md) for the common architecture.
+
+The input adapter exports the existing PyPSA powerplant inventory, hydraulic assumptions and country shapes. The module returns the public cascade resource, turbine, transfer and local inflow tables. The electrical workflow preserves plant identifiers through clustering; the output adapter then materializes a water-volume store per hydraulic resource, with individual turbine links and routing of turbine and spill releases. Turbines sharing a hydraulic resource use the same store. Only complete, connected cascades with resolved transfers are selected; other plants retain standard hydro modelling. Reported storage durations and available head estimates are not observations of active storage. A reviewed parameter table can be supplied through `modules.hydropower.hydraulic_parameters`.
+
+The prototype supports fixed existing turbine capacities and regular chronological snapshots dividing the native inflow interval. All requested snapshots must have valid local inflow and receiving-time delivery fractions. Reservoir cyclicity is inherited from the storage units. Initial noncyclic storage can be converted from hydraulic energy for single-plant reservoirs; a shared reservoir requires an explicit common volume for nonzero initial storage. With `cyclic_delay: false`, the initial water in transit is zero and releases arriving after the horizon leave the represented period. With `cyclic_delay: true`, releases wrap around the horizon. Neither option represents observed pre-horizon release history. Time segmentation is not supported. The existing hydro multiplier is applied to uncorrected module inflows only; module bias correction must not be combined with a second non-unit multiplier. Delayed links require PyPSA 1.2 or newer. Electricity summaries and capacity maps exclude water-only assets and report turbine output in electrical units; hydraulic volumes remain available in the solved network.
+
+#### Legacy workflow replacement
+
+| Legacy rule or script | Status with the ModelBlocks backend |
+| --- | --- |
+| `build_hydro_cascade_topology` / `build_hydro_cascade_topology.py` | Replaced by the module's public hydraulic topology and resource outputs. |
+| `build_hydro_cascade_profile` / `build_hydro_cascade_profiles.py` | Replaced by the module's public local inflow and transfer outputs. |
+| `build_glofas_profile` / `build_glofas_profile.py` | Retained for conventional hydro outside selected cascades when configured. |
+| `build_renewable_profiles` / `build_renewable_profiles.py` | Retained for other renewables and conventional hydro. |
+| `hydro_cascade.py` | Retained as host-model construction logic and shared between both backends. |
+
+No legacy script is deleted while the fallback is required. Full replacement of conventional hydro profiles requires equivalent inflow coverage and validation, including the existing normalization options.
+
+#### Upstream integration roadmap
+
+The common integration architecture follows [PyPSA-Eur #2252](https://github.com/PyPSA/pypsa-eur/pull/2252) and [PyPSA-Eur #100](https://github.com/open-energy-transition/pypsa-eur/pull/100), which proposes replacing Eur's conventional hydro profile rules with a released ModelBlocks workflow. The Zambia prototype extends this approach to physically connected cascades. The proposed carrier harmonization in [PyPSA-Earth #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231) is the corresponding first step for Earth.
+
+Earth already has a closely related electricity workflow. Port the module configuration and adapters, preserve selected plant identities during simplification and clustering, add hydraulic resource construction and apply the water-unit safeguards in temporal aggregation, solving and reporting. Eur has the proposed module import infrastructure, but its per-bus inflow aggregation must be extended to retain plant-level hydraulic connectivity for cascading. For both models, validate conventional fallback, temporal routing, statistics and plotting, and sector-coupled and multi-period workflows before making ModelBlocks the default. Snakemake and PyPSA version requirements must be supported by the respective host environments.
 
 ## Power Plant Data
 
