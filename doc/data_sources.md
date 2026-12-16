@@ -100,6 +100,106 @@ To add a completely new data source to PyPSA-Zambia:
 Maintainers of the repository will create the corresponding `archive`
 entry after reviewing your contribution.
 
+## Publishing datasets on Zenodo
+
+PyPSA-Zambia uses [Zenodo](https://zenodo.org/) to store open datasets and ensure their long-term availability and reproducibility. Dataset upload can be automated through a Python script.
+
+To run this automation for the first time, you'll need to configure Zenodo API authentication. Generate a personal access token on [Zenodo](https://zenodo.org/account/settings/applications/) (and a separate one on [Zenodo Sandbox](https://sandbox.zenodo.org/account/settings/applications/) for testing) and provide it as an environment variable, which is the only place the script reads it from:
+
+```bash
+export ZENODO_ACCESS_TOKEN="your-production-token"
+export SANDBOX_ACCESS_TOKEN="your-sandbox-token"
+```
+
+To keep the tokens between terminal sessions, store the same assignments (without `export`) in a `.env` file in the repository root, which is excluded from version control, and load it before running the script with `set -a; source .env; set +a`. See the docstring of `scripts/data_upload/zenodo_upload.py` for details.
+
+### Preparing a dataset
+
+1. Prepare the dataset files and a corresponding YAML metadata configuration `config.upload.{dataset}.yaml`. See `scripts/data_upload/config.upload.cutout-era5-tutorial.yaml` for an example. List the files under `files:`, relative to the repository root.
+2. Update dataset metadata in the configuration, such as description, creators, contributors, license, and related identifiers. Metadata shared by all datasets is prefilled from `scripts/data_upload/config.upload.defaults.yaml`, so a dataset configuration only needs the fields that differ, at least a `title` and its authors.
+3. List the people who prepared the dataset as `creators` with `type: personal`, so that individual contributions are credited. Organisations are not listed as authors: put the employer under `affiliations` of each person, and cite the data sources (for example reports of the Energy Regulation Board) under `references`. The upload script refuses configurations without personal authors. Fields set in the dataset configuration replace the defaults, and all of them can still be edited on the Zenodo site before publishing.
+
+The uploader supports both [Zenodo Sandbox](https://sandbox.zenodo.org/) for testing and [production Zenodo](https://zenodo.org/) for permanent archiving.
+
+### Uploading a dataset
+
+To create a new record and upload a dataset to Zenodo Sandbox, run:
+
+```bash
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --upload
+```
+
+For production, additionally specify `--production`:
+
+```bash
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --upload
+```
+
+The script creates a draft record, uploads the files and checks that they arrived intact. It writes the ID of the new record into the YAML configuration, so running the same command again skips that dataset instead of creating a duplicate record. **Publication must be completed manually** through the Zenodo web interface after reviewing the metadata and uploaded files.
+
+Add `--dry-run` to any command to check the configurations and see what would be done, without changing anything on Zenodo or in the configurations.
+
+### Uploading a new version of a dataset
+
+To upload changed files as a new version of an existing record, update the files and the `version` in the YAML configuration, then run:
+
+```bash
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --new-version
+```
+
+The new version gets its own record ID, which the script writes into the configuration in place of the old one. Add a new row for it to `data/versions.csv` rather than editing the existing one.
+
+### Updating dataset metadata
+
+Metadata can be updated independently without re-uploading the dataset. To update an existing record:
+
+1. Specify its `sandbox_record_id` or `production_record_id` in the YAML configuration.
+2. Modify the metadata as required.
+3. Run the script without `--upload`.
+
+For example, to update metadata on production Zenodo:
+
+```bash
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.cutout-era5-tutorial.yaml --production
+```
+
+The changes are saved as a draft and must be published manually.
+
+**Note**
+
+After publishing a new dataset, update `data/versions.csv` with the corresponding Zenodo download URL. Published dataset versions should remain accessible to ensure reproducibility of existing modelling results.
+
+### Moving datasets from Zenodo Sandbox to Zenodo
+
+Zenodo Sandbox does not guarantee that files are kept, so datasets used by the model should be moved to production Zenodo. With `--from-sandbox`, the upload script downloads the files of a Sandbox record and uploads them as usual, while the metadata comes from the YAML configuration:
+
+```bash
+# Find the Sandbox records still used in the repository
+git grep "sandbox.zenodo.org/records"
+
+# Copy the files of Sandbox record 573462 into a new production record
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --upload --from-sandbox 573462
+
+# Once that record is published and its ID is in the configuration,
+# add a later Sandbox version of the same dataset as a new version
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --new-version --from-sandbox 582009
+```
+
+### Uploading several datasets at once
+
+The script accepts several configurations, for example with a shell wildcard. `config.upload.defaults.yaml` is ignored. Given without an ID, `--from-sandbox` takes the files from each configuration's `sandbox_record_id`, so all Sandbox datasets can be moved in one go:
+
+```bash
+# Check first: lists the files that would be copied, changes nothing
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox --dry-run
+
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox
+```
+
+Put the configurations before `--from-sandbox`, as an argument directly after it is read as a Sandbox record ID. Configurations that already have a record ID are skipped. A failing configuration does not stop the others unless `--stop-on-error` is given, and a summary of all configurations is printed at the end. If a file upload fails after the draft was created, the record ID is still saved in the configuration: upload the missing files on the Zenodo site, or delete the draft, clear the ID and run the command again.
+
+After publishing, replace the Sandbox URLs in `data/versions.csv`, `rules/retrieve.smk` and `configs/bundle_config.yaml` as printed by the script. Before copying data from third parties (for example the PyPSA-Earth bundles), check that the licence allows it.
+
 
 ## Data inventory
 
