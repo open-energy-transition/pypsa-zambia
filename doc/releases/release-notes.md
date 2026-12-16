@@ -12,7 +12,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
-* Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. See [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
+* Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. Legacy carrier selections, clustering features and plotting settings are migrated with deprecation warnings. Update external result processing and rebuild previously generated networks. [PR #517](https://github.com/open-energy-transition/pypsa-zambia/pull/517), [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
 
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).
 
