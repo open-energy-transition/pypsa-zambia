@@ -703,6 +703,17 @@ def update_p_nom_max(n: pypsa.Network) -> None:
     n.generators.p_nom_max = n.generators[["p_nom_min", "p_nom_max"]].max(1)
 
 
+def modelblocks_water_buses(n: pypsa.Network) -> pd.Index:
+    """Identify ModelBlocks water-volume buses, distinct from energy buses."""
+    return n.buses.index[n.buses.unit.eq("1000 m3/h")]
+
+
+def modelblocks_hydro_turbines(n: pypsa.Network) -> pd.Index:
+    """Identify turbine links converting ModelBlocks water to electricity."""
+    water = modelblocks_water_buses(n)
+    return n.links.index[n.links.bus0.isin(water) & ~n.links.bus1.isin(water)]
+
+
 def aggregate_p_nom(n: pypsa.Network) -> pd.Series:
     """
     Aggregate optimal nominal power capacity per carrier.
@@ -716,13 +727,24 @@ def aggregate_p_nom(n: pypsa.Network) -> pd.Series:
     -------
     pandas.Series
         Optimal nominal power (``p_nom_opt``) of generators, storage units and
-        links plus the mean load, grouped by carrier.
+        links plus the mean load, grouped by carrier. ModelBlocks turbines
+        are reported in electrical MW, excluding water-only assets.
     """
+    water = modelblocks_water_buses(n)
+    turbines = modelblocks_hydro_turbines(n)
+    generators = n.generators.loc[~n.generators.bus.isin(water)]
+    links = n.links.loc[~n.links.bus0.isin(water), "p_nom_opt"]
+    links = pd.concat(
+        [
+            links,
+            n.links.loc[turbines, "p_nom_opt"] * n.links.loc[turbines, "efficiency"],
+        ]
+    )
     return pd.concat(
         [
-            n.generators.groupby("carrier").p_nom_opt.sum(),
+            generators.groupby("carrier").p_nom_opt.sum(),
             n.storage_units.groupby("carrier").p_nom_opt.sum(),
-            n.links.groupby("carrier").p_nom_opt.sum(),
+            links.groupby(n.links.carrier).sum(),
             n.loads_t.p.groupby(n.loads.carrier, axis=1).sum().mean(),
         ]
     )
@@ -741,16 +763,25 @@ def aggregate_p(n: pypsa.Network) -> pd.Series:
     -------
     pandas.Series
         Total dispatched power of generators, storage units and stores, and the
-        (negative) load, grouped by carrier.
+        (negative) load, grouped by carrier. ModelBlocks turbine generation
+        is included at the electrical output port; water flows are excluded.
     """
-    return pd.concat(
+    water = modelblocks_water_buses(n)
+    turbines = modelblocks_hydro_turbines(n)
+    generators = n.generators.loc[~n.generators.bus.isin(water)]
+    stores = n.stores.loc[~n.stores.bus.isin(water)]
+    dispatched = pd.concat(
         [
-            n.generators_t.p.sum().groupby(n.generators.carrier).sum(),
+            n.generators_t.p.sum().groupby(generators.carrier).sum(),
             n.storage_units_t.p.sum().groupby(n.storage_units.carrier).sum(),
-            n.stores_t.p.sum().groupby(n.stores.carrier).sum(),
+            n.stores_t.p.sum().groupby(stores.carrier).sum(),
             -n.loads_t.p.sum().groupby(n.loads.carrier).sum(),
         ]
     )
+    if len(turbines):
+        turbine_power = -n.links_t.p1[turbines].sum().groupby(n.links.carrier).sum()
+        dispatched = pd.concat([dispatched, turbine_power]).groupby(level=0).sum()
+    return dispatched
 
 
 def aggregate_e_nom(n: pypsa.Network) -> pd.Series:
@@ -766,14 +797,16 @@ def aggregate_e_nom(n: pypsa.Network) -> pd.Series:
     -------
     pandas.Series
         Optimal energy capacity of storage units (``p_nom_opt * max_hours``) and
-        stores (``e_nom_opt``), grouped by carrier.
+        stores (``e_nom_opt``), grouped by carrier, excluding water-volume stores.
     """
     return pd.concat(
         [
             (n.storage_units["p_nom_opt"] * n.storage_units["max_hours"])
             .groupby(n.storage_units["carrier"])
             .sum(),
-            n.stores["e_nom_opt"].groupby(n.stores.carrier).sum(),
+            n.stores.loc[~n.stores.bus.isin(modelblocks_water_buses(n)), "e_nom_opt"]
+            .groupby(n.stores.carrier)
+            .sum(),
         ]
     )
 
@@ -793,6 +826,7 @@ def aggregate_p_curtailed(n: pypsa.Network) -> pd.Series:
         Curtailed power of generators (available minus dispatched) and storage
         units (inflow minus dispatch), grouped by carrier.
     """
+    generators = n.generators.loc[~n.generators.bus.isin(modelblocks_water_buses(n))]
     return pd.concat(
         [
             (
@@ -800,7 +834,7 @@ def aggregate_p_curtailed(n: pypsa.Network) -> pd.Series:
                     n.generators_t.p_max_pu.sum().multiply(n.generators.p_nom_opt)
                     - n.generators_t.p.sum()
                 )
-                .groupby(n.generators.carrier)
+                .groupby(generators.carrier)
                 .sum()
             ),
             (

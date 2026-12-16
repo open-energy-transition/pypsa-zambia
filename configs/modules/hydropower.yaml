@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: PyPSA-Earth and PyPSA-Eur Authors
+# SPDX-License-Identifier: CC0-1.0
+
+scenarios:
+  historical:
+    pfafstetter_level: "10"
+    years:      # Derived from PyPSA snapshots
+    crs:      # Derived from PyPSA CRS settings
+    powerplants:
+      generation_adjustement: EIA
+      technology_mapping:
+        run_of_river: run_of_river
+        reservoir: reservoir
+      basin_adjustment:
+        buffer_radius: 1000
+        max_outside: 50
+        max_dropped: 0
+    hydraulic_attributes:
+      use_user_parameters: true
+    cascading:
+      topology_method: glofas_ldd
+      river_snapping:
+        method: catchment_area
+        search_radius_km: 15.0
+        area_tolerance: 0.20
+        min_country_coverage: 0.90
+        on_unmatched: nearest
+      reservoir_aware_diagnostic: true
+      diagnostic_velocities_m_s: [0.5, 1, 2]
+      bias_correction: none
+    inflow:
+      source: glofas

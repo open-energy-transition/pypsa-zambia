@@ -23,6 +23,7 @@
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
     cascading:
       enable: false
+      backend: legacy # legacy or modelblocks
       topology:
       topology_generation:
         enable: false

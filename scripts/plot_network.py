@@ -29,6 +29,8 @@ from _helpers import (
     aggregate_p,
     configure_logging,
     create_logger,
+    modelblocks_hydro_turbines,
+    modelblocks_water_buses,
     rename_techs,
 )
 from matplotlib.legend_handler import HandlerPatch
@@ -124,17 +126,32 @@ def plot_map(n, ax=None, attribute="p_nom", opts={}):
     tech_colors = opts["tech_colors"]
 
     if attribute == "p_nom":
-        # bus_sizes = n.generators_t.p.sum().loc[n.generators.carrier == "load"].groupby(n.generators.bus).sum()
+        water = modelblocks_water_buses(n)
+        generators = n.generators.loc[~n.generators.bus.isin(water)]
         bus_sizes = pd.concat(
             (
-                n.generators.query('carrier != "load"')
+                generators.query('carrier != "load"')
                 .groupby(["bus", "carrier"])
                 .p_nom_opt.sum(),
                 n.storage_units.groupby(["bus", "carrier"]).p_nom_opt.sum(),
             )
         )
+        turbines = n.links.loc[modelblocks_hydro_turbines(n)]
+        if not turbines.empty:
+            turbine_sizes = (
+                (turbines.p_nom_opt * turbines.efficiency)
+                .groupby([turbines.bus1, turbines.carrier])
+                .sum()
+            )
+            bus_sizes = (
+                pd.concat([bus_sizes, turbine_sizes]).groupby(level=[0, 1]).sum()
+            )
         line_widths_exp = n.lines.s_nom_opt
         line_widths_cur = n.lines.s_nom_min
+        if len(water):
+            # Plot only the energy network: hydraulic buses have no geographic
+            # coordinates and their links do not represent transmission lines.
+            n = n[~n.buses.index.isin(water)]
         link_widths_exp = n.links.p_nom_opt
         link_widths_cur = n.links.p_nom_min
     else:
