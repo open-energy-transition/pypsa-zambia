@@ -32,7 +32,7 @@ from hydro_cascade import (
     match_cascade_plants_to_powerplants,
     validate_cascade_topology,
 )
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 logger = logging.getLogger(__name__)
 
@@ -319,9 +319,9 @@ def discharge_to_hydraulic_inflow(
     """
     Convert discharge [m3/s] to hydraulic inflow [MW].
 
-    This follows the existing PyPSA-Earth GloFAS convention:
+    Use the hydraulic power conversion:
     discharge * hydraulic head * rho_water * g / 1e6 * multiplier,
-    with rho_water = 1000 kg/m3 and g = 10 m/s2.
+    with rho_water = 998.2 kg/m3 at 20 °C and g = 9.80665 m/s2.
     """
     missing = sorted(set(discharge.columns) - set(hydraulic_heads.index))
 
@@ -334,7 +334,7 @@ def discharge_to_hydraulic_inflow(
     if multiplier <= 0:
         raise ValueError("multiplier must be positive.")
 
-    scaling = (1e3 * 10.0) / 1e6 * multiplier
+    scaling = HYDRAULIC_POWER_MW_S_M4 * multiplier
 
     return (
         discharge.mul(

@@ -32,12 +32,11 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
 DEFAULT_DAMHEIGHT_M = 5.0  # default reservoir water height
-HYDRO_MULTIPLIER = (1e3 * 10.0) / 1e6
 
 
 def extract_inflow_df(
@@ -89,10 +88,10 @@ def extract_inflow_df(
 
     ppl_hydro_inflow_df.index = pd.to_datetime(ppl_hydro_inflow_df.index)
 
-    # To get hydro potential inflow must be multiplied by hydraulic head, g and a scaling factor
-    # TODO Get rid of a scaling factor
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
-    ppl_hydro_inflow_df = ppl_hydro_inflow_df * HYDRO_MULTIPLIER
+    ppl_hydro_inflow_df = (
+        ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
+        * HYDRAULIC_POWER_MW_S_M4
+    )
 
     start = snapshots["start"]
     end = snapshots["end"]

@@ -32,12 +32,11 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
 DEFAULT_DAMHEIGHT_M = 5.0  # default reservoir water height
-# HYDRO_MULTIPLIER = 10 * (1e3 * 10.0) / 1e6
 
 
 def extract_glofas_discharge(
@@ -274,8 +273,7 @@ if __name__ == "__main__":
         snakemake = mock_snakemake("build_glofas_profile")
     configure_logging(snakemake)
 
-    # Inflow to energy units: pho_water * g & W -> MW
-    inflow_scaling = (1e3 * 10.0) / 1e6 * snakemake.params.multiplier
+    inflow_scaling = HYDRAULIC_POWER_MW_S_M4 * snakemake.params.multiplier
 
     ppls = load_powerplants(snakemake.input.powerplants)
     glofas_xr = xr.open_dataset(snakemake.input.glofas)

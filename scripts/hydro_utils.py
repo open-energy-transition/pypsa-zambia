@@ -6,6 +6,12 @@
 import numpy as np
 import pandas as pd
 
+WATER_DENSITY_20C_KG_M3 = 998.2
+GRAVITY_M_S2 = 9.80665
+
+# Convert discharge [m3/s] times head [m] to hydraulic power [MW].
+HYDRAULIC_POWER_MW_S_M4 = WATER_DENSITY_20C_KG_M3 * GRAVITY_M_S2 / 1e6
+
 
 def resolve_hydraulic_heads(
     plants: pd.DataFrame,
