@@ -99,9 +99,20 @@ def resolve_reservoir_cells(
             area = grid_value(upstream_area, cell)
             candidates = []
 
-            for candidate in upstream_cells(cell, drainage):
-                rid = grid_value(reservoirs, candidate)
-                candidate_area = grid_value(upstream_area, candidate)
+            neighbours = upstream_cells(cell, drainage)
+            direction = DIRECTIONS.get(grid_value(drainage, cell))
+            if direction is not None:
+                dy = abs(float(np.diff(drainage.latitude.values)[0]))
+                dx = abs(float(np.diff(drainage.longitude.values)[0]))
+                y, x = direction
+                neighbours.append((cell[0] + y * dy, cell[1] + x * dx))
+
+            for candidate in neighbours:
+                try:
+                    rid = grid_value(reservoirs, candidate)
+                    candidate_area = grid_value(upstream_area, candidate)
+                except KeyError:
+                    continue
 
                 if (
                     np.isfinite(rid)

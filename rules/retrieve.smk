@@ -527,6 +527,81 @@ rule retrieve_glofas_v4_reservoirs:
         copy2(str(input.source), output[0])
 
 
+GLOFAS_V5_STATIC_MAPS_URL = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/CEMS-GLOFAS/LISFLOOD_static_and_parameter_maps_for_GloFAS/v2.1.1_OS-LISFLOOD-v5.x"
+GLOFAS_V5_MAPS = {
+    "ldd": "Catchments_morphology_and_river_network/ldd_repaired.nc",
+    "uparea": "Catchments_morphology_and_river_network/upArea_repaired_correctedmetadata_3000.nc",
+    "reservoirs": "Lakes_Reservoirs_ID_tables/20260306_reservoirs_glofas5_03min_longtermrun_thresholdscomputation.nc",
+}
+
+
+rule retrieve_glofas_v5_static:
+    input:
+        source=lambda wc: http_storage(
+            GLOFAS_V5_STATIC_MAPS_URL + "/" + GLOFAS_V5_MAPS[wc.kind], keep_local=True
+        ),
+    output:
+        "cutouts/hydro/{kind}_glofas_v5_0.nc",
+    wildcard_constraints:
+        kind="ldd|uparea|reservoirs",
+    log:
+        f"logs/{RDIR}retrieve_glofas_v5_{{kind}}.log",
+    run:
+        import xarray as xr
+
+        variable = "res" if wildcards.kind == "reservoirs" else wildcards.kind
+        with xr.open_dataset(str(input.source)) as ds:
+            ds = ds.rename(
+                {
+                    k: v
+                    for k, v in {"lat": "latitude", "lon": "longitude"}.items()
+                    if k in ds.dims
+                }
+            )
+            candidates = [
+                name
+                for name, da in ds.data_vars.items()
+                if set(da.dims) == {"latitude", "longitude"}
+            ]
+            if len(candidates) != 1:
+                raise ValueError(
+                    f"Expected a single static raster for {wildcards.kind}"
+                )
+            raster = (
+                ds[candidates[0]]
+                .transpose("latitude", "longitude")
+                .rename(variable)
+            )
+            ds = raster.to_dataset()
+            ds.attrs.update(
+                glofas_version="5.0",
+                lisflood_static_version="2.1.1",
+                source_url=GLOFAS_V5_STATIC_MAPS_URL
+                + "/"
+                + GLOFAS_V5_MAPS[wildcards.kind],
+            )
+            ds.to_netcdf(output[0])
+
+
+if GLOFAS_RETRIEVAL == "ewds":
+
+    rule retrieve_glofas_ewds:
+        input:
+            powerplants=f"resources/{RDIR}powerplants.csv",
+        output:
+            GLOFAS_CUTOUT,
+        params:
+            version=GLOFAS_VERSION,
+            snapshots=config["snapshots"],
+            search_radius_km=GLOFAS_CONFIG.get("grid_matching", {}).get(
+                "search_radius_km", 15.0
+            ),
+        log:
+            f"logs/{RDIR}retrieve_glofas_ewds_{GLOFAS_VERSION_TAG}.log",
+        script:
+            "../scripts/retrieve_glofas.py"
+
+
 if (INFLOW_GLOFAS := dataset_version("inflow-glofas", config))["source"] in [
     "primary",
     "tutorial",
