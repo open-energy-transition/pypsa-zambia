@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Introduce optional annual and monthly GloFAS discharge bias correction using external plant- or resource-specific factors, distinguishing routed discharge from local incremental cascade inflows and preserving existing behaviour by default [PR #509](https://github.com/open-energy-transition/pypsa-zambia/pull/509).
+
 * Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
 
 * Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).

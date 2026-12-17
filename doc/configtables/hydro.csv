@@ -26,3 +26,5 @@ glofas,--,dict,GloFAS-specific settings.
 ---- search_radius_km,km,float,Maximum search distance. Default: 15.
 ---- area_tolerance,--,float,Maximum relative catchment area difference. Default: 0.20.
 ---- on_unmatched,--,"nearest, raise",Fallback to the nearest geographic cell or raise an error if no compatible cell is found.
+-- bias_correction,--,dict,Optional statistical correction of GloFAS discharge.
+---- scaling_method,--,"none, annual, monthly",Correction method. Uses hydro.multiplier where correction factors are unavailable.
