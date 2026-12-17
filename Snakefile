@@ -126,6 +126,37 @@ def http_storage(url, **kwargs):
     return storage.http(url, **kwargs)
 
 
+GLOFAS_CONFIG = config["renewable"]["hydro"].get("glofas", {})
+GLOFAS_VERSION = str(GLOFAS_CONFIG.get("version", "4.0"))
+GLOFAS_RETRIEVAL = GLOFAS_CONFIG.get("retrieval", "legacy")
+if GLOFAS_VERSION not in {"4.0", "5.0"} or GLOFAS_RETRIEVAL not in {"legacy", "ewds"}:
+    raise ValueError("Invalid GloFAS version or retrieval mode")
+if GLOFAS_VERSION == "5.0" and GLOFAS_RETRIEVAL != "ewds":
+    raise ValueError("GloFAS 5 requires direct EWDS retrieval")
+
+GLOFAS_VERSION_TAG = "v" + GLOFAS_VERSION.replace(".", "_")
+GLOFAS_UPAREA = f"cutouts/hydro/uparea_glofas_{GLOFAS_VERSION_TAG}.nc"
+GLOFAS_LDD = f"cutouts/hydro/ldd_glofas_{GLOFAS_VERSION_TAG}.nc"
+GLOFAS_RESERVOIRS = f"cutouts/hydro/reservoirs_glofas_{GLOFAS_VERSION_TAG}.nc"
+GLOFAS_CUTOUT = (
+    "cutouts/hydro/ewds/" + GLOFAS_VERSION_TAG + "/" + RDIR + "discharge.nc"
+    if GLOFAS_RETRIEVAL == "ewds"
+    else "cutouts/" + str(config["atlite"].get("hydro", ""))
+)
+if (
+    GLOFAS_RETRIEVAL == "ewds"
+    and GLOFAS_CONFIG.get("bias_correction", {}).get("scaling_method", "none") != "none"
+):
+    raise ValueError(
+        "Existing GloFAS correction factors have not been validated against direct EWDS retrieval; use scaling_method: none"
+    )
+if (
+    GLOFAS_RETRIEVAL == "ewds"
+    and GLOFAS_CONFIG.get("grid_matching", {}).get("method") == "catchment_area"
+):
+    GLOFAS_CONFIG["grid_matching"]["upstream_area"] = GLOFAS_UPAREA
+
+
 include: "rules/retrieve.smk"
 include: "rules/postprocessing.smk"
 # fmt: off
@@ -770,9 +801,9 @@ def glofas_reservoir_inputs():
         return []
 
     return [
-        "cutouts/hydro/ldd_glofas_v4_0.nc",
-        "cutouts/hydro/reservoirs_glofas_v4_0.nc",
-        "cutouts/hydro/uparea_glofas_v4_0.nc",
+        GLOFAS_LDD,
+        GLOFAS_RESERVOIRS,
+        GLOFAS_UPAREA,
     ]
 
 
@@ -819,7 +850,7 @@ rule build_glofas_profile:
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
-        glofas="cutouts/" + config["atlite"].get("hydro"),
+        glofas=GLOFAS_CUTOUT,
         matching=lambda wildcards: glofas_matching_inputs(),
         correction_factors=lambda wildcards: glofas_bias_correction_inputs(),
         reservoir_maps=lambda wildcards: glofas_reservoir_inputs(),
@@ -844,7 +875,7 @@ rule build_glofas_potential:
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
-        glofas="cutouts/" + config["atlite"].get("hydro"),
+        glofas=GLOFAS_CUTOUT,
         matching=lambda wildcards: glofas_matching_inputs(),
         correction_factors=lambda wildcards: glofas_bias_correction_inputs(),
         reservoir_maps=lambda wildcards: glofas_reservoir_inputs(),
@@ -1006,7 +1037,7 @@ if HYDRO_CASCADE.get("enable", False):
                 else []
             ),
             cutout=(
-                "cutouts/" + config["atlite"].get("hydro")
+                GLOFAS_CUTOUT
                 if config["renewable"]["hydro"].get("source", "era5") == "custom"
                 else "cutouts/" + CDIR + config["renewable"]["hydro"]["cutout"] + ".nc"
             ),

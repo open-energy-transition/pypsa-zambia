@@ -18,6 +18,7 @@ pypsa>=0.33
 vresutils>=0.3.1
 powerplantmatching>=0.5.19
 atlite>=0.4.1
+cdsapi
 dask[distributed]
 matplotlib
 tabula-py

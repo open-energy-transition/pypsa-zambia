@@ -79,6 +79,9 @@ renewable:
     resource:
       method: hydro
       hydrobasins: data/hydrobasins_hydroshare/africa-geoglows-atlite.shp
+    glofas:
+      version: "4.0" # 4.0 or 5.0
+      retrieval: legacy # legacy predownloaded v4 file or ewds direct retrieval
     cascading:
       enable: false
       topology:

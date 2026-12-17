@@ -18,6 +18,8 @@ multiplier,--,float,"Multiplier factor of the rescaling process (default 1.0)"
 hydro_min_inflow_pu,hours,float,"Minimum energy-to-capacity ratio used to classify hydropower plants with missing technology information: values above this threshold are treated as reservoir plants, while smaller values are classified as run-of-river."
 
 glofas,--,dict,GloFAS-specific settings including optional reservoir-aware inflow extraction.
+-- version,--,"4.0, 5.0",Version of GloFAS reanalysis. Default: 4.0.
+-- retrieval,--,"legacy, ewds",Use the existing v4 cutout or download native daily discharge directly from EWDS. Version 5 requires ewds.
 -- grid_matching,--,dict,Hydrological grid-cell selection settings.
 ---- method,--,"nearest, catchment_area",Select the nearest geographic cell or the nearest cell with a compatible upstream catchment area. Default: nearest.
 ---- upstream_area,m2,path,User-provided GloFAS upstream area NetCDF containing uparea on the discharge grid.
