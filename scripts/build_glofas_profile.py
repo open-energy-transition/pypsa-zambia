@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
-from hydro_utils import HYDRAULIC_POWER_FACTOR, resolve_hydraulic_heads
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
@@ -273,7 +273,7 @@ if __name__ == "__main__":
         snakemake = mock_snakemake("build_glofas_profile")
     configure_logging(snakemake)
 
-    inflow_scaling = HYDRAULIC_POWER_FACTOR * snakemake.params.multiplier
+    inflow_scaling = HYDRAULIC_POWER_MW_S_M4 * snakemake.params.multiplier
 
     ppls = load_powerplants(snakemake.input.powerplants)
     glofas_xr = xr.open_dataset(snakemake.input.glofas)

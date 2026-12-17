@@ -22,7 +22,7 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
-* Use a common hydraulic power conversion with standard gravity (9.80665 m/s²) for GloFAS profiles, potential and cascade inflows [PR #512](https://github.com/open-energy-transition/pypsa-zambia/pull/512).
+* Use a common hydraulic power conversion with standard gravity (9.80665 m/s²) and water density at 20 °C (998.2 kg/m³) for GloFAS profiles, potential and cascade inflows [PR #512](https://github.com/open-energy-transition/pypsa-zambia/pull/512).
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
 

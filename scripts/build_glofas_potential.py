@@ -32,7 +32,7 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
-from hydro_utils import HYDRAULIC_POWER_FACTOR, resolve_hydraulic_heads
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
@@ -90,7 +90,7 @@ def extract_inflow_df(
 
     ppl_hydro_inflow_df = (
         ppl_hydro_inflow_df.mul(hydraulic_heads, axis="columns")
-        * HYDRAULIC_POWER_FACTOR
+        * HYDRAULIC_POWER_MW_S_M4
     )
 
     start = snapshots["start"]
