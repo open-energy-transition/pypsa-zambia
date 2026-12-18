@@ -45,49 +45,57 @@ upstream        git@github.com:pypsa-meets-earth/pypsa-earth.git (push)
 
 #### Merging procedure
 
-1. Version 1
-Based on our successful [experience](https://github.com/open-energy-transition/pypsa-zambia/pull/109) in this project:
-```
-$ git checkout upstream/main  # DETACHED HEAD STATE
-$ git switch -c upstream_main  # Create a new local branch following upstream main
-$ git pull upstream main  # Pull down the latest commits from the upstream main branch
-$ git checkout main  # Switch back to PyPSA-Zambia main branch
-$ git pull origin main  # Update local main branch from PyPSA-Zambia remote
-$ git checkout -b new_upstream_merge # Now create & checkout a branch from local main, to merge upstream INTO
-$ git merge upstream_main  # Merges the branch tracking upstream/main into new_upstream_merge
-# Resolve conflicts....
-$ git push origin -u new_upstream_merge  # Push the branch to PyPSA-Zambia remote and open PR
-```
-2. Version 2
-Follows up OET soft-fork guide. A detailed original soft-fork maintenance methodology is available in [this document](https://docs.google.com/document/d/1q5Ro2yVpK5lBG2JTIuVAWm5UjnC1-6Tb_SOEVAyruVI/edit?usp=sharing). To use it in this project, we have added a few modifications which are highlighted below.
+Based on our successful [experience](https://github.com/open-energy-transition/pypsa-zambia/pull/109) and the OET soft-fork guide. A detailed original OET soft-fork maintenance methodology is available in [this document](https://docs.google.com/document/d/1q5Ro2yVpK5lBG2JTIuVAWm5UjnC1-6Tb_SOEVAyruVI/edit?usp=sharing). To use it in this project, we have added a few modifications which are highlighted below.
 
 !!! note
 The original line in the guide (`git push --set-upstream origin upstream`) is a bit risky as it implies `upstream` as a name of a branch and can easily lead to pushing into the upstream repo. The proposed workflow revises that.
 
-First, the upstream changes must be fetched and placed into a dedicated local branch `upstream_local_branch`. In contrast to the original soft-fork methodology, a name of this local branch allows for a clear distinction between `upstream` as a remote name and a name of a branch which is synchronized with the upstream.
+First, the latest changes from the project main must be fetched and pulled:
 
 ```
-### fetch latest changes
-$ git fetch upstream --filter=blob:none
-$ git checkout upstream/main
-# remove an old branch if needed (assuming the old branch is upstream_local_branch)
-$ git branch -d upstream_local_branch
-$ git checkout -b upstream_local_branch
+$ git fetch --all
+$ git checkout main
+$ git pull main
 ```
 
-Everything is now ready to be pushed. To be on a safe side, check first where the origin repo is located with `git remote show origin`. Once confident, push the changes.
+After that, the upstream changes must be fetched and placed into a dedicated local branch `upstream_local_branch`. In contrast to the original soft-fork methodology, a name of this branch allows for a clear distinction between `upstream` as a remote name and a name of a local branch which is synchronized with the upstream.
 
 ```
-git push --set-upstream origin upstream_local_branch
+$ git fetch upstream --filter=blob:none # fetch latest changes
+$ git checkout upstream/main            # DETACHED HEAD STATE
+
+$ git branch -d upstream_local_branch   # remove an old merge branch if needed (assuming the old branch is upstream_local_branch)
+
+$ git checkout -b upstream_local_branch # create & checkout a branch from local main, to merge upstream INTO
 ```
+
+Now, you are ready to merge upstream changes into the project `main`. Best to do it locally using some helper tool to deal with merge conflicts:
+
+```
+$ git merge origin/main  # merge the branch project main into upstream_local_branch
+# Resolve conflicts....
+```
+
+Zambia-specific configuration and data changes should be preserved and reviewed individually when resolving conflicts, rather than automatically accepting either ours or theirs.
 
 !!! note
 To facilitate maintenance, code-quality issues inherited from PyPSA-Earth upstream should ideally be addressed directly there, rather than introducing project-specific fixes. That helps to avoid unnecessary divergence and recurring conflicts in subsequent merges.
+
+Once conflicts resolved and changes committed, everything is now ready to be pushed. To be on a safe side, check first where the origin repo is located with `git remote show origin`. Once confident, push the changes.
+
+```
+$ git push --set-upstream origin upstream_local_branch # push the branch to PyPSA-Zambia remote and open PR
+```
+
+Once changes are pushed, open a PR in the project repo, review and merge.
 
 The following strategy can be recommended if you experience failing CI testing after the merge:
 - identify whether failing checks originate from upstream or from Zambia-specific changes
 - address upstream issues at their source whenever possible
 - keep local fixes limited to Zambia-specific problems or temporary workarounds when necessary.
+
+!!! note
+Upstream merges are to be always done with the merge commit, not by squash merge. That is crucial to keep history from the upstream.
 
 ## Linter
 Use the following command to apply pre-commit changes locally:
