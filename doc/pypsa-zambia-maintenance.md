@@ -20,11 +20,11 @@ PyPSA-Zambia project is maintained as a soft-fork which means that it's kept in 
 <!-- - [best practices](https://github.com/open-energy-transition/pypsa-zambia/pull/107#issuecomment-4080460981) from Open-TYNDP (many thanks @tgilon for sharing a list!) -->
 
 - The project is a soft-fork of your upstream.
-- Feature PRs are always squashed merged into main.
+- Feature PRs are always squash-merged into main.
 - Upstream is always merged using a merge commit. This is necessary to preserve the blame information from upstream.
-- Merge upstream often to simplify the merges.
+- Merge upstream regularly to minimise divergence and simplify conflict resolution.
 - Keep your project code separate from upstream code if possible (new files or functions). It helps with merging upstream.
-- When resolving merge conflicts, it's worth to add a comment to facilitate reviews
+- Document non-trivial conflict resolution decisions adding in-line comments to facilitate review.
 
 #### Git hints
 
@@ -66,7 +66,7 @@ $ git checkout upstream/main            # DETACHED HEAD STATE
 
 $ git branch -d upstream_local_branch   # remove an old merge branch if needed (assuming the old branch is upstream_local_branch)
 
-$ git checkout -b upstream_local_branch # create & checkout a branch from local main, to merge upstream INTO
+$ git checkout -b upstream_local_branch # create & checkout a branch from upstream main
 ```
 
 Now, you are ready to merge upstream changes into the project `main`. Best to do it locally using some helper tool to deal with merge conflicts:
@@ -89,7 +89,7 @@ $ git push --set-upstream origin upstream_local_branch # push the branch to PyPS
 
 Once changes are pushed, open a PR in the project repo, review and merge.
 
-The following strategy can be recommended if you experience failing CI testing after the merge:
+The following strategy can be recommended if you experience failing CI checks after the merge:
 - identify whether failing checks originate from upstream or from Zambia-specific changes
 - address upstream issues at their source whenever possible
 - keep local fixes limited to Zambia-specific problems or temporary workarounds when necessary.
