@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
+
 * Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
 
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).

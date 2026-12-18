@@ -744,13 +744,48 @@ def inputs_hydro(w):
         return {}
 
 
+GLOFAS_GRID_MATCHING = (
+    config["renewable"]["hydro"].get("glofas", {}).get("grid_matching", {})
+)
+
+
+def glofas_matching_inputs():
+    from pathlib import Path
+
+    if GLOFAS_GRID_MATCHING.get("method", "nearest") == "nearest":
+        return []
+
+    paths = [
+        GLOFAS_GRID_MATCHING.get("upstream_area"),
+        GLOFAS_GRID_MATCHING.get("catchments"),
+    ]
+
+    if not all(paths):
+        raise ValueError(
+            "GloFAS catchment matching requires an upstream area NetCDF "
+            "(upstream_area) and catchment polygons (catchments). "
+            "See the hydro configuration documentation for download instructions."
+        )
+
+    catchments = Path(paths[1])
+    if catchments.suffix.lower() == ".shp":
+        paths.extend(
+            str(catchments.with_suffix(ext)) for ext in [".dbf", ".shx", ".prj"]
+        )
+
+    return paths
+
+
 rule build_glofas_profile:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         profile="resources/" + RDIR + "renewable_profiles/profile_hydro_glofas.nc",
     log:
@@ -767,10 +802,13 @@ rule build_glofas_profile:
 rule build_glofas_potential:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         potential="resources/" + RDIR + "potential_hydro_glofas.nc",
         # potential="data/hydro_profiles/glofas_potential.nc",
@@ -909,10 +947,16 @@ if HYDRO_CASCADE.get("enable", False):
     rule build_hydro_cascade_profile:
         params:
             hydro=config["renewable"]["hydro"],
+            geo_crs=config["crs"]["geo_crs"],
         input:
             powerplants="resources/" + RDIR + "powerplants.csv",
             hydrobasins=config["renewable"]["hydro"]["resource"]["hydrobasins"],
             topology=HYDRO_CASCADE_TOPOLOGY,
+            matching=lambda wildcards: (
+                glofas_matching_inputs()
+                if config["renewable"]["hydro"].get("source", "era5") == "custom"
+                else []
+            ),
             cutout=(
                 "cutouts/" + config["atlite"].get("hydro")
                 if config["renewable"]["hydro"].get("source", "era5") == "custom"

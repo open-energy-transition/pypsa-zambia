@@ -465,6 +465,15 @@ renewable:
       year: 2023 # (optional) year of statistics used to rescale the runoff time series. When not provided, the cutout weather year is used
     multiplier: 1.1 # multiplier applied after the normalization of the hydro production; default 1.0
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
+    glofas:
+      grid_matching:
+        method: nearest # nearest or catchment_area
+        upstream_area:      # GloFAS upstream area NetCDF, in m2
+        catchments:      # Catchment polygon dataset
+        catchment_area_column: UP_AREA # Upstream area in km2
+        search_radius_km: 15.0
+        area_tolerance: 0.20
+        on_unmatched: nearest # nearest or raise
     cascading:
       enable: false
       topology:
