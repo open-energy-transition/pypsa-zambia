@@ -47,8 +47,8 @@ upstream        git@github.com:pypsa-meets-earth/pypsa-earth.git (push)
 
 Based on our successful [experience](https://github.com/open-energy-transition/pypsa-zambia/pull/109) and the OET soft-fork guide. A detailed original OET soft-fork maintenance methodology is available in [this document](https://docs.google.com/document/d/1q5Ro2yVpK5lBG2JTIuVAWm5UjnC1-6Tb_SOEVAyruVI/edit?usp=sharing). To use it in this project, we have added a few modifications which are highlighted below.
 
-!!! note
-The original line in the guide (`git push --set-upstream origin upstream`) is a bit risky as it implies `upstream` as a name of a branch and can easily lead to pushing into the upstream repo. The proposed workflow revises that.
+[!NOTE]
+The original guide uses upstream as both a remote name and a local branch name. To avoid ambiguity and reduce the risk of human error, we use a distinct name for the local merge branch.
 
 First, the latest changes from the project main must be fetched and pulled:
 
@@ -78,7 +78,7 @@ $ git merge origin/main  # merge the branch project main into upstream_local_bra
 
 Zambia-specific configuration and data changes should be preserved and reviewed individually when resolving conflicts, rather than automatically accepting either ours or theirs.
 
-!!! note
+[!TIP]
 To facilitate maintenance, code-quality issues inherited from PyPSA-Earth upstream should ideally be addressed directly there, rather than introducing project-specific fixes. That helps to avoid unnecessary divergence and recurring conflicts in subsequent merges.
 
 Once conflicts resolved and changes committed, everything is now ready to be pushed. To be on a safe side, check first where the origin repo is located with `git remote show origin`. Once confident, push the changes.
@@ -94,8 +94,8 @@ The following strategy can be recommended if you experience failing CI checks af
 - address upstream issues at their source whenever possible
 - keep local fixes limited to Zambia-specific problems or temporary workarounds when necessary.
 
-!!! note
-Upstream merges are to be always done with the merge commit, not by squash merge. That is crucial to keep history from the upstream.
+[!IMPORTANT]
+Upstream merges must always be merged with the merge commit, not by squash merge. That is crucial to keep history from the upstream.
 
 ## Linter
 Use the following command to apply pre-commit changes locally:
