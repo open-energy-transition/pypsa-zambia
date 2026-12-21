@@ -73,7 +73,9 @@ from _helpers import (
 from assign_costs import update_transmission_costs
 from utility_custom_features import (
     add_interconnectors,
+    get_modelled_country,
     load_interconnector_data,
+    load_trade_overrides,
 )
 
 idx = pd.IndexSlice
@@ -430,7 +432,7 @@ if __name__ == "__main__":
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
-    if snakemake.config["validation"]["interconnectors"]["enable"]:
+    if snakemake.input.power_pool_countries:
         snapshot_years = n.snapshots.year.unique()
         if len(snapshot_years) > 1:
             logger.warning(
@@ -445,12 +447,26 @@ if __name__ == "__main__":
             year=snapshot_year,
         )
 
+        country = get_modelled_country(n)
+
+        annual, monthly, capacities = load_trade_overrides(
+            country=country,
+            year=snapshot_year,
+            annual_file=snakemake.input.annual_trade,
+            monthly_file=snakemake.input.monthly_trade,
+            capacity_file=snakemake.input.capacity_overrides,
+        )
+
         n = add_interconnectors(
             n,
             power_pool_countries,
             power_pool_links,
             substations,
             distance_crs=snakemake.config["crs"]["distance_crs"],
+            direct_only=snakemake.params.direct_only,
+            capacity_overrides_mw=capacities,
+            monthly_trade_profile=monthly,
+            trade_overrides_gwh=annual,
         )
     else:
         logger.info(
