@@ -9,13 +9,13 @@ zambia_test:
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.zm_glofas.yaml
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.zm.dispatch.yaml
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.zm.disagg.yaml
-	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.zm_cap_exp.yaml
+	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.zm.cap_exp.yaml
 
 zambia_clean:
 	snakemake -c4 solve_all_networks --delete-all-output --configfile config.tutorial.yaml test/config.zm.dispatch.yaml
 	snakemake -c4 solve_all_networks --delete-all-output --configfile config.tutorial.yaml test/config.zm.disagg.yaml
 	snakemake -c4 solve_all_networks --delete-all-output --configfile config.tutorial.yaml test/config.zm_glofas.yaml
-	snakemake -c4 solve_all_networks --delete-all-output --configfile config.tutorial.yaml test/config.zm_cap_exp.yaml
+	snakemake -c4 solve_all_networks --delete-all-output --configfile config.tutorial.yaml test/config.zm.cap_exp.yaml
 test:
 	set -e
 	# this runs test scenario in test/config.test.yaml
@@ -23,7 +23,7 @@ test:
 	# add custom config to tutorial config
 	snakemake -c4 solve_all_networks_monte --configfile config.tutorial.yaml test/config.monte_carlo.yaml
 	snakemake -c4 solve_sector_networks --configfile config.tutorial.yaml test/config.sector.yaml
-	snakemake -c4 solve_sector_networks_myopic --configfile config.tutorial.yaml test/config.myopic.yaml
+	snakemake -c4 solve_sector_networks --configfile config.tutorial.yaml test/config.myopic.yaml
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.custom.yaml
 	snakemake -c4 solve_all_networks --configfile config.tutorial.yaml test/config.landlock.yaml
 	echo "All tests completed successfully."

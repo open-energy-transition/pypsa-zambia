@@ -12,5 +12,5 @@ electricity:
     Generator: [solar, onwind]
 
 # TODO Reconcile the learning rates with custom costs definitions
-costs:
-  year: 2025
+scenario:
+  planning_horizons: [2025]
