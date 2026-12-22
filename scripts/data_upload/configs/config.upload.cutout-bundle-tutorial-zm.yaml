@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Copy of Sandbox record 469893:
+#   mkdir -p data/upload/cutout-bundle-tutorial-zm
+#   curl -L -o data/upload/cutout-bundle-tutorial-zm/bundle_cutouts_tutorial_ZM.zip \
+#     https://sandbox.zenodo.org/records/469893/files/bundle_cutouts_tutorial_ZM.zip
+files:
+- data/upload/cutout-bundle-tutorial-zm/bundle_cutouts_tutorial_ZM.zip
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "469893"
+  production_record_id: "25517519"
+
+metadata:
+  title: "PyPSA-Zambia Tutorial Weather Cutout Bundle"
+  description: |
+    <p>Zipped tutorial weather cutout for Zambia, in the databundle format used
+    by the PyPSA-Earth <code>retrieve_databundle_light</code> step
+    (<code>bundle_cutouts_tutorial_ZM</code> in <code>configs/bundle_config.yaml</code>).</p>
+    <p>The archive contains <code>zm-2013-tutorial-era5.nc</code>, a reduced
+    ERA5 cutout for the 2013 weather year, used by the tutorial and test runs
+    of PyPSA-Zambia. The same cutout is published unzipped as
+    <em>PyPSA-Zambia Tutorial Weather Cutout</em>.</p>
+
+  creators:
+  - person_or_org:
+      name: "Fedotova, Ekaterina"
+      type: personal
+      given_name: "Ekaterina"
+      family_name: "Fedotova"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  keywords:
+  - weather
+  - energy system modelling
+  - ERA5
+  - atlite
+  - PyPSA-Zambia
+  - Zambia
+
+  references:
+  - reference: "Hersbach, H. et al. (2023): ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store (CDS). https://doi.org/10.24381/cds.adbb2d47"

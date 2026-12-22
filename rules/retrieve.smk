@@ -225,11 +225,11 @@ if (LANDCOVER_DATASET := dataset_version("landcover", config))["source"] in ["pr
 
 
 # Fallback for configs that do not declare a custom-powerplants version:
-# record 514032 is the legacy Zambia powerplants dataset
+# record 25517779 is the legacy Zambia powerplants dataset
 _custom_ppl_url = (
     dataset_version("custom-powerplants", config)["url"]
     if "custom-powerplants" in config.get("data", {})
-    else "https://sandbox.zenodo.org/records/514032/files/custom_powerplants.csv"
+    else "https://zenodo.org/records/25517779/files/custom_powerplants.csv"
 )
 
 
@@ -494,7 +494,7 @@ if (BUNDLE_DATA := dataset_version("bundle_data", config))["source"] in [
     category: common
     destination: "data"
     urls:
-      zenodo: https://zenodo.org/records/18033571/files/bundle_data_earth.zip?download=1
+      zenodo: https://zenodo.org/records/25504484/files/bundle_data_earth.zip?download=1
       gdrive: https://drive.google.com/file/d/1P4uMY464lgcp--8fAEYIJbKeNmHdg1Re/view?usp=drive_link
     output:
     - data/eez/eez_v11.gpkg

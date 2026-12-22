@@ -613,17 +613,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-# # # Technically, it is possible to publish a record automatically
-# # if args.publish:
-# #     response = requests.post(
-# #         f"{base_url}/records/{record_id}/draft/actions/publish",
-# #         headers=headers,
-# #         timeout=120,
-# #     )
-# #     response.raise_for_status()
-
-# #     print(f"Published: {response.json()['links']['self_html']}")
-# # else:
-# #     print("Draft saved. Publication skipped.")
