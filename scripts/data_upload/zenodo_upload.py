@@ -63,6 +63,8 @@ Notes
   that running the same command again never creates a duplicate record: a
   published record is skipped, and an unpublished draft left by a failed run
   gets only the files it is missing (files already uploaded intact are kept).
+  This holds for `--new-version` too: its draft is resumed, not versioned
+  again. If a run fails before any draft is made, the config is unchanged.
 - Several configs can be given at once, for example with a shell wildcard.
   `config.upload.defaults.yaml` is ignored. A failing config does not stop
   the others unless `--stop-on-error` is given, and a summary is printed at
@@ -74,6 +76,8 @@ Notes
 - Authors (`creators`) must be the people who prepared the dataset, with
   `type: personal`; the script refuses a config without them. Organisations
   go into `affiliations`, and data sources such as ERB into `references`.
+- Without a `publication_date` in the config, an existing record keeps its
+  date on Zenodo, and a new record or new version gets today's date.
 - With `--from-sandbox`, the files are taken from a Sandbox record and
   `files:` is ignored. Without an ID, each config's `sandbox_record_id` is
   used. Find the Sandbox records still used in the repository with
@@ -205,9 +209,22 @@ def load_config(config_path, defaults):
     # Fields set in the dataset config replace the defaults; all of them can
     # be edited later on the site.
     config["metadata"] = {**defaults["metadata"], **config.get("metadata", {})}
-    config["metadata"].setdefault("publication_date", str(datetime.date.today()))
     config["access"] = config.get("access", defaults["access"])
     return config
+
+
+def with_publication_date(metadata, zenodo_draft=None):
+    """
+    Return the metadata with a publication date.
+
+    A date set in the config is kept. Otherwise an existing record keeps the
+    date it has on Zenodo, and a new record or a new version, whose draft has
+    no date yet, gets today's date.
+    """
+    if metadata.get("publication_date"):
+        return metadata
+    existing = ((zenodo_draft or {}).get("metadata") or {}).get("publication_date")
+    return {**metadata, "publication_date": existing or str(datetime.date.today())}
 
 
 def check_creators(metadata):
@@ -406,6 +423,11 @@ def process(config_path, args, environment, base_url, headers, defaults):
         resume = True
     if args.new_version and not record_id:
         raise ConfigError(f"--new-version needs {environment}_record_id in the config")
+    # A failed --new-version run leaves the ID of its new version draft in the
+    # config. Running it again resumes that draft instead of asking Zenodo for
+    # a new version of a draft, which it refuses.
+    if args.new_version and is_unpublished_draft(base_url, headers, record_id):
+        resume = True
     if not record_id and not args.upload:
         raise ConfigError("no record ID in the config; use --upload to create one")
 
@@ -458,6 +480,9 @@ def process(config_path, args, environment, base_url, headers, defaults):
                 print(f"  would upload: {path.relative_to(REPO_ROOT)}")
         return Result(config_path, "dry run", record_id, action.removeprefix("would "))
 
+    # The draft that holds the files, once there is one; it decides the advice
+    # given if the run fails
+    draft_id = record_id if resume else None
     download_dir = Path(tempfile.mkdtemp()) if sandbox_id else None
     try:
         if sandbox_id:
@@ -465,7 +490,7 @@ def process(config_path, args, environment, base_url, headers, defaults):
             file_paths = download_sandbox_files(sandbox_entries, download_dir)
 
         # Existing and new uploads should be handled differently
-        if args.new_version:
+        if args.new_version and not resume:
             # A new version starts as a draft with a new record ID
             response = requests.post(
                 f"{base_url}/records/{record_id}/versions",
@@ -474,7 +499,7 @@ def process(config_path, args, environment, base_url, headers, defaults):
             )
             response.raise_for_status()
             zenodo_draft = response.json()
-            record_id = str(zenodo_draft["id"])
+            record_id = draft_id = str(zenodo_draft["id"])
             status = "new version"
             print(f"  Created new version draft: {record_id}")
             # Saved right away, so a failed file upload is not retried as a duplicate
@@ -488,7 +513,11 @@ def process(config_path, args, environment, base_url, headers, defaults):
                 zenodo_draft["links"]["self"],
                 headers=headers,
                 json={
-                    "metadata": config["metadata"],
+                    # A new version is a new publication, so it gets a new date
+                    "metadata": with_publication_date(
+                        config["metadata"],
+                        None if status == "new version" else zenodo_draft,
+                    ),
                     "access": config["access"],
                     # Keep the DOI and file settings, which PUT would otherwise reset
                     "pids": zenodo_draft.get("pids", {}),
@@ -503,14 +532,14 @@ def process(config_path, args, environment, base_url, headers, defaults):
                 f"{base_url}/records",
                 headers=headers,
                 json={
-                    "metadata": config["metadata"],
+                    "metadata": with_publication_date(config["metadata"]),
                     "access": config["access"],
                     "files": {"enabled": True},
                 },
                 timeout=60,
             )
             response.raise_for_status()
-            record_id = str(response.json()["id"])
+            record_id = draft_id = str(response.json()["id"])
             status = "created"
             print(f"  Created draft: {record_id}")
             # Saved right away, so a failed file upload is not retried as a duplicate
@@ -520,8 +549,10 @@ def process(config_path, args, environment, base_url, headers, defaults):
             for file_path in file_paths:
                 upload_file(base_url, headers, record_id, file_path)
     except Exception as error:
-        # The draft exists from here on, so report its ID with the error
+        # Report the record and, if one was made or resumed, the draft
+        # holding the files, so that the advice printed fits what happened
         error.record_id = record_id
+        error.draft_id = draft_id
         raise
     finally:
         if download_dir:
@@ -542,6 +573,30 @@ def describe_error(error):
     if response is not None:
         return f"HTTP {response.status_code}: {response.text[:300]}"
     return str(error) or type(error).__name__
+
+
+def failure_hint(args, record_id, draft_id):
+    """
+    Advise what to do after a failed upload, depending on how far it got.
+
+    A draft that exists has its ID in the config, so the same command resumes
+    it. Without a draft nothing needs cleaning up, and the config still points
+    to the record it pointed to before.
+    """
+    if not (args.upload or args.new_version):
+        return None
+    if draft_id:
+        return (
+            f"Draft {draft_id} may be missing files. Its ID is in the config, so "
+            "running the same command again resumes it and uploads only the "
+            "missing files."
+        )
+    if args.new_version:
+        return (
+            f"No new version was created; the config still points to {record_id}. "
+            "Run the same command again once the error is fixed."
+        )
+    return "No draft was created. Run the same command again once the error is fixed."
 
 
 def print_summary(results, environment):
@@ -596,12 +651,9 @@ def main():
             record_id = getattr(error, "record_id", None)
             result = Result(config_path, "FAILED", record_id, describe_error(error))
             print(f"  Error: {result.note}")
-            if record_id and (args.upload or args.new_version):
-                # The record ID is saved, so a rerun resumes this draft
-                print(
-                    f"  Draft {record_id} may be missing files. Run the same "
-                    "command again to upload only the missing ones."
-                )
+            hint = failure_hint(args, record_id, getattr(error, "draft_id", None))
+            if hint:
+                print(f"  {hint}")
         results.append(result)
         if result.status == "FAILED" and args.stop_on_error:
             break

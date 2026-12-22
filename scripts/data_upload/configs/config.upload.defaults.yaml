@@ -5,7 +5,8 @@
 # Metadata shared by all PyPSA-Zambia datasets. zenodo_upload.py fills these
 # in for every upload; a field set in a dataset config replaces the default.
 # Everything can still be edited on the Zenodo site before publishing.
-# The publication date is set to the upload date when not given.
+# Without a publication_date in the dataset config, an existing record keeps
+# its date on Zenodo, and a new record or new version gets the upload date.
 #
 # Authors are deliberately not set here: every dataset config lists the
 # people who prepared it under `creators`, as `type: personal`. Organisations

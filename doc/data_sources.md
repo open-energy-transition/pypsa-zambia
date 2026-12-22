@@ -149,6 +149,8 @@ python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.u
 
 The new version gets its own record ID, which the script writes into the configuration in place of the old one. Add a new row for it to `data/versions.csv` rather than editing the existing one.
 
+If the upload fails, run the same command again. When the new version draft was already created, its ID is in the configuration and the script resumes that draft, uploading only the files it is missing, so leave the ID in place. When the run failed before the draft was created, the configuration still holds the published record's ID and there is nothing to clean up. The script prints which of the two happened.
+
 ### Updating dataset metadata
 
 Metadata can be updated independently without re-uploading the dataset. To update an existing record:
@@ -156,6 +158,8 @@ Metadata can be updated independently without re-uploading the dataset. To updat
 1. Specify its `sandbox_record_id` or `production_record_id` in the YAML configuration.
 2. Modify the metadata as required.
 3. Run the script without `--upload`.
+
+The record keeps its publication date on Zenodo, unless `publication_date` is set in the configuration. New records and new versions get the upload date.
 
 For example, to update metadata on production Zenodo:
 
