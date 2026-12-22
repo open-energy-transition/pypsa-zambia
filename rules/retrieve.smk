@@ -79,7 +79,7 @@ if (HYDROBASINS_DATASET := dataset_version("hydrobasins", config))["source"] in 
         message:
             "Retrieving hydrobasins dataset for {wildcards.suffix}"
         input:
-            hydro_zip=storage.http(
+            hydro_zip=storage.cached_http(
                 f"https://{HYDROBASINS_DATASET['url'].removeprefix('https://').removeprefix('http://')}"
                 + "/hybas_{suffix}_lev01-12_v1c.zip",
                 keep_local=True,
@@ -173,7 +173,7 @@ if (IRENA_DATASET := dataset_version("irena", config))["source"] in ["primary"]:
         message:
             "Retrieving IRENA energy statistics dataset"
         input:
-            irena_xlsx=storage.http(ensure_https(IRENA_DATASET["url"]), keep_local=True),
+            irena_xlsx=storage(ensure_https(IRENA_DATASET["url"]), keep_local=True),
         output:
             irena_xlsx_local=f"data/IRENA_Statistics_Extract_2025H2.xlsx",
         run:
@@ -189,7 +189,7 @@ if (LANDCOVER_DATASET := dataset_version("landcover", config))["source"] in ["pr
         message:
             "Retrieving landcover dataset"
         input:
-            landcover_zip=storage.http(
+            landcover_zip=storage(
                 ensure_https(LANDCOVER_DATASET["url"]), keep_local=True
             ),
         output:
@@ -278,7 +278,7 @@ rule download_interconnection_data:
 #
 # rule download_line_types:
 #     input:
-#         url=storage.http(
+#         url=storage(
 #             "https://sandbox.zenodo.org/records/473405/files/pypsa_line_types%20%281%29.csv",
 #             keep_local=True,
 #         ),
