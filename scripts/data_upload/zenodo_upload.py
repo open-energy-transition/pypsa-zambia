@@ -97,6 +97,7 @@ from pathlib import Path
 
 import requests
 import yaml
+from tqdm import tqdm
 
 # Paths are relative to the repository root, so the script works from any folder
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -110,6 +111,48 @@ FROM_CONFIG = "config"
 
 class ConfigError(Exception):
     """A problem with one dataset config; the other configs still run."""
+
+
+def progress_bar(total, description):
+    """
+    Return a progress bar for a transfer of `total` bytes.
+
+    The bar is drawn on stderr and only in a terminal, so that piped output
+    and logs stay free of progress lines.
+    """
+    return tqdm(
+        total=total,
+        desc=f"  {description}",
+        unit="B",
+        unit_scale=True,
+        unit_divisor=1024,
+        mininterval=1,
+        dynamic_ncols=True,
+        leave=False,
+        file=sys.stderr,
+        disable=not sys.stderr.isatty(),
+    )
+
+
+class ProgressReader:
+    """
+    A file wrapper that advances a progress bar as requests reads from it.
+
+    `__len__` lets requests send a Content-Length header, as it would for the
+    file itself, instead of a chunked upload.
+    """
+
+    def __init__(self, file, size, bar):
+        self.file, self.size, self.bar = file, size, bar
+
+    def __len__(self):
+        return self.size
+
+    def read(self, size=-1):
+        """Read from the file and advance the bar by the bytes read."""
+        chunk = self.file.read(size)
+        self.bar.update(len(chunk))
+        return chunk
 
 
 @dataclass
@@ -289,9 +332,13 @@ def download_sandbox_files(entries, download_dir):
             sandbox_file["links"]["content"], stream=True, timeout=600
         ) as download:
             download.raise_for_status()
-            with file_path.open("wb") as f:
+            total = int(download.headers.get("Content-Length", 0)) or None
+            with file_path.open("wb") as f, progress_bar(
+                total, f"Downloading {file_path.name}"
+            ) as bar:
                 for chunk in download.iter_content(1024 * 1024):
                     f.write(chunk)
+                    bar.update(len(chunk))
         file_paths.append(file_path)
         print(f"  Downloaded from Sandbox: {file_path.name}")
     return file_paths
@@ -366,11 +413,14 @@ def upload_file(base_url, headers, record_id, file_path):
         entry for entry in response.json()["entries"] if entry["key"] == file_path.name
     )
 
-    with file_path.open("rb") as f:
+    size = file_path.stat().st_size
+    with file_path.open("rb") as f, progress_bar(
+        size, f"Uploading {file_path.name}"
+    ) as bar:
         response = requests.put(
             file_info["links"]["content"],
             headers={**headers, "Content-Type": "application/octet-stream"},
-            data=f,
+            data=ProgressReader(f, size, bar),
             timeout=3600,
         )
         response.raise_for_status()
