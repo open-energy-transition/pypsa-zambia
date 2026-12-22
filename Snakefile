@@ -51,6 +51,7 @@ storage:
     cache=".cache",  # Default location
     max_concurrent_downloads=3,  # Download max 3 files at once
 
+
 check_config_version(config=config)
 
 config = migrate_config(config)
