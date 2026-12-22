@@ -36,21 +36,21 @@ Setup
 Usage
 -----
 # Update metadata on Zenodo Sandbox (default)
-python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.cutout-era5-tutorial.yaml
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.cutout-era5-tutorial.yaml
 
 # Create a new record and upload the dataset to production Zenodo
-python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.cutout-era5-tutorial.yaml --production --upload
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.cutout-era5-tutorial.yaml --production --upload
 
 # Upload changed files as a new version of an existing record
-python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.cutout-era5-tutorial.yaml --new-version
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.cutout-era5-tutorial.yaml --new-version
 
 # Move a dataset from Zenodo Sandbox to production: the files are taken from
 # Sandbox record 573462, the metadata from the config
-python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.{dataset}.yaml --production --upload --from-sandbox 573462
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.{dataset}.yaml --production --upload --from-sandbox 573462
 
 # Move all datasets at once, each from the `sandbox_record_id` in its config.
 # Check first with --dry-run, which changes nothing on Zenodo.
-python scripts/data_upload/zenodo_upload.py scripts/data_upload/config.upload.*.yaml --production --upload --from-sandbox --dry-run
+python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.*.yaml --production --upload --from-sandbox --dry-run
 
 Notes
 -----
@@ -60,8 +60,9 @@ Notes
   upload new files to an existing record.
 - Existing records are identified by their IDs in the YAML configuration.
   `--upload` and `--new-version` write the ID of the new draft into it, so
-  that running the same command again skips that config instead of creating
-  a duplicate record.
+  that running the same command again never creates a duplicate record: a
+  published record is skipped, and an unpublished draft left by a failed run
+  gets only the files it is missing (files already uploaded intact are kept).
 - Several configs can be given at once, for example with a shell wildcard.
   `config.upload.defaults.yaml` is ignored. A failing config does not stop
   the others unless `--stop-on-error` is given, and a summary is printed at
@@ -95,7 +96,7 @@ import yaml
 
 # Paths are relative to the repository root, so the script works from any folder
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULTS_FL = REPO_ROOT / "scripts/data_upload/config.upload.defaults.yaml"
+DEFAULTS_FL = REPO_ROOT / "scripts/data_upload/configs/config.upload.defaults.yaml"
 SANDBOX_API = "https://sandbox.zenodo.org/api"
 RDM_JSON = "application/vnd.inveniordm.v1+json"
 
@@ -301,18 +302,52 @@ def open_draft(base_url, headers, record_id):
 
 
 def upload_file(base_url, headers, record_id, file_path):
-    """Upload one file to a draft and check that it arrived intact."""
+    """
+    Upload one file to a draft and check that it arrived intact.
+
+    A file the draft already holds intact is not uploaded again, and one left
+    incomplete by an earlier failed run is replaced, so that an interrupted
+    upload can be resumed.
+    """
     # The file endpoints only serve plain JSON
     headers = {"Authorization": headers["Authorization"]}
+    files_url = f"{base_url}/records/{record_id}/draft/files"
+    host = base_url.removeprefix("https://").removesuffix("/api")
+
+    md5 = hashlib.md5()
+    with file_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            md5.update(chunk)
+    checksum = f"md5:{md5.hexdigest()}"
+
+    response = requests.get(files_url, headers=headers, timeout=60)
+    response.raise_for_status()
+    existing = {entry["key"]: entry for entry in response.json().get("entries") or []}
+    entry = existing.get(file_path.name)
+    if entry:
+        if entry.get("status") == "completed" and entry.get("checksum") == checksum:
+            print(
+                f"  Already uploaded: {host}/records/{record_id}/files/{file_path.name}"
+            )
+            return
+        response = requests.delete(
+            f"{files_url}/{file_path.name}", headers=headers, timeout=60
+        )
+        response.raise_for_status()
+        print(f"  Removed incomplete upload of {file_path.name}")
+
     response = requests.post(
-        f"{base_url}/records/{record_id}/draft/files",
+        files_url,
         headers=headers,
         json=[{"key": file_path.name}],
         timeout=60,
     )
     response.raise_for_status()
 
-    file_info = response.json()["entries"][0]
+    # The response lists every file of the draft, not only the new one
+    file_info = next(
+        entry for entry in response.json()["entries"] if entry["key"] == file_path.name
+    )
 
     with file_path.open("rb") as f:
         response = requests.put(
@@ -327,16 +362,27 @@ def upload_file(base_url, headers, record_id, file_path):
     response.raise_for_status()
 
     # Compare checksums to make sure the file arrived intact
-    md5 = hashlib.md5()
-    with file_path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            md5.update(chunk)
-    if response.json()["checksum"] != f"md5:{md5.hexdigest()}":
+    if response.json()["checksum"] != checksum:
         raise RuntimeError(f"Checksum mismatch, upload of {file_path.name} is broken")
 
     # URL format used in data/versions.csv
-    host = base_url.removeprefix("https://").removesuffix("/api")
     print(f"  Uploaded: {host}/records/{record_id}/files/{file_path.name}")
+
+
+def is_unpublished_draft(base_url, headers, record_id):
+    """Whether a record is a draft that has never been published.
+
+    A published record without an open draft gives 404. Any other error, such
+    as a gateway timeout, is raised, so that a draft is not mistaken for a
+    published record and skipped.
+    """
+    response = requests.get(
+        f"{base_url}/records/{record_id}/draft", headers=headers, timeout=60
+    )
+    if response.status_code == 404:
+        return False
+    response.raise_for_status()
+    return not response.json().get("is_published")
 
 
 def process(config_path, args, environment, base_url, headers, defaults):
@@ -346,14 +392,18 @@ def process(config_path, args, environment, base_url, headers, defaults):
     record_id = zenodo_ids.get(f"{environment}_record_id")
     host = base_url.removeprefix("https://").removesuffix("/api")
 
-    # A record that exists already is skipped, so that a batch can be rerun
+    # A published record is skipped, so that a batch can be rerun. An
+    # unpublished draft left by a failed run gets its missing files instead.
+    resume = False
     if args.upload and record_id:
-        return Result(
-            config_path,
-            "skipped",
-            record_id,
-            f"has {environment}_record_id already; use --new-version for new files",
-        )
+        if not is_unpublished_draft(base_url, headers, record_id):
+            return Result(
+                config_path,
+                "skipped",
+                record_id,
+                f"has {environment}_record_id already; use --new-version for new files",
+            )
+        resume = True
     if args.new_version and not record_id:
         raise ConfigError(f"--new-version needs {environment}_record_id in the config")
     if not record_id and not args.upload:
@@ -387,7 +437,9 @@ def process(config_path, args, environment, base_url, headers, defaults):
                 raise ConfigError(f"file not found: {', '.join(missing)}")
 
     if args.dry_run:
-        if args.upload:
+        if resume:
+            action = f"would upload missing files to draft {record_id}"
+        elif args.upload:
             action = "would create a new record"
         elif args.new_version:
             action = f"would create a new version of {record_id}"
@@ -429,7 +481,7 @@ def process(config_path, args, environment, base_url, headers, defaults):
             save_record_id(config_path, environment, record_id)
         elif record_id:
             zenodo_draft = open_draft(base_url, headers, record_id)
-            status = "updated"
+            status = "resumed" if resume else "updated"
 
         if record_id:
             response = requests.put(
@@ -545,12 +597,10 @@ def main():
             result = Result(config_path, "FAILED", record_id, describe_error(error))
             print(f"  Error: {result.note}")
             if record_id and (args.upload or args.new_version):
-                # Rerunning would skip the config, as it has a record ID now
+                # The record ID is saved, so a rerun resumes this draft
                 print(
-                    f"  Draft {record_id} may be missing files: upload them on "
-                    f"{base_url.removesuffix('/api')}/uploads/{record_id}, or "
-                    f"delete the draft there, clear {environment}_record_id "
-                    "in the config and run again."
+                    f"  Draft {record_id} may be missing files. Run the same "
+                    "command again to upload only the missing ones."
                 )
         results.append(result)
         if result.status == "FAILED" and args.stop_on_error:

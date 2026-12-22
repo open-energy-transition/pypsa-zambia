@@ -250,15 +250,15 @@ rule download_custom_powerplants:
 rule download_interconnection_data:
     input:
         substations=storage.cached_http(
-            "https://sandbox.zenodo.org/records/471583/files/zm_substations.csv",
+            "https://zenodo.org/records/25496304/files/zm_substations.csv",
             keep_local=True,
         ),
         links=storage.cached_http(
-            "https://sandbox.zenodo.org/records/471583/files/sapp_links.csv",
+            "https://zenodo.org/records/25496304/files/sapp_links.csv",
             keep_local=True,
         ),
         countries=storage.cached_http(
-            "https://sandbox.zenodo.org/records/565480/files/sapp_countries.csv",
+            "https://zenodo.org/records/25238408/files/sapp_countries.csv",
             keep_local=True,
         ),
     output:
@@ -293,11 +293,11 @@ rule download_interconnection_data:
 rule retrieve_mining_data:
     input:
         provincial_demand=storage.cached_http(
-            "https://sandbox.zenodo.org/records/495635/files/zambia_provincial_mining_demand.csv",
+            "https://zenodo.org/records/25496318/files/zambia_provincial_mining_demand.csv",
             keep_local=True,
         ),
         mining_polygons=storage.cached_http(
-            "https://sandbox.zenodo.org/records/495635/files/zambia_pangaea_mining_polygons.csv",
+            "https://zenodo.org/records/25496318/files/zambia_pangaea_mining_polygons.csv",
             keep_local=True,
         ),
     output:
@@ -316,7 +316,7 @@ rule retrieve_mining_data:
 rule retrieve_ipp_generation:
     input:
         url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573456/files/Electricity%20generation%20from%20independent%20power%20producers%20%28GWh%29%202013-2025.csv",
+            "https://zenodo.org/records/25238357/files/Electricity%20generation%20from%20independent%20power%20producers%20%28GWh%29%202013-2025.csv",
             keep_local=True,
         ),
     output:
@@ -333,7 +333,7 @@ rule retrieve_ipp_generation:
 rule retrieve_zesco_diesel_generation:
     input:
         url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573462/files/Electricity%20generation%20from%20ZESCO%27s%20Diesel%20power%20plants%20%28GWh%29%202013-2025.csv",
+            "https://zenodo.org/records/25238348/files/generation-from-diesel-plants.csv",
             keep_local=True,
         ),
     output:
@@ -350,7 +350,7 @@ rule retrieve_zesco_diesel_generation:
 rule retrieve_zesco_large_hydro_generation:
     input:
         url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573493/files/Electricity%20generation%20from%20ZESCO%27s%20large%20hydro%20power%20plants%20%28GWh%29%202013-2025.csv",
+            "https://zenodo.org/records/25238367/files/generation-from-large-hydro-power.csv",
             keep_local=True,
         ),
     output:
@@ -367,7 +367,7 @@ rule retrieve_zesco_large_hydro_generation:
 rule retrieve_zesco_mini_hydro_generation:
     input:
         url=storage.cached_http(
-            "https://sandbox.zenodo.org/records/573503/files/Electricity%20generation%20from%20ZESCO%27s%20mini-%20hydro%20power%20plants%20%28GWh%29%202013-2025.csv",
+            "https://zenodo.org/records/25238387/files/generation-from-mini-hydro-power.csv",
             keep_local=True,
         ),
     output:
@@ -448,7 +448,7 @@ if (ZM_BIOMASS := dataset_version("zm-biomass", config))["source"] in [
     rule download_biomass_data:
         input:
             url=storage.cached_http(
-                "https://sandbox.zenodo.org/records/505798/files/biomass.geojson",
+                "https://zenodo.org/records/25496338/files/biomass.geojson",
                 keep_local=True,
             ),
         output:
@@ -494,7 +494,7 @@ if (BUNDLE_DATA := dataset_version("bundle_data", config))["source"] in [
     category: common
     destination: "data"
     urls:
-      zenodo: https://sandbox.zenodo.org/records/323567/files/bundle_data_earth.zip?download=1
+      zenodo: https://zenodo.org/records/18033571/files/bundle_data_earth.zip?download=1
       gdrive: https://drive.google.com/file/d/1P4uMY464lgcp--8fAEYIJbKeNmHdg1Re/view?usp=drive_link
     output:
     - data/eez/eez_v11.gpkg
