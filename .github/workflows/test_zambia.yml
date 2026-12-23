@@ -16,6 +16,7 @@ concurrency:
 
 env:
   BASE_ENV: envs/environment.yaml
+  SNAKEMAKE_STORAGE_CACHED_HTTP_CACHE: .cache
 
 jobs:
   run-tests:
@@ -101,6 +102,16 @@ jobs:
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: conda list
 
+    - name: Restore HTTP download cache
+      if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      id: http-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache
+        key: cached-http-${{ hashFiles('Snakefile', 'rules/retrieve.smk', 'configs/**', 'config*.yaml', 'test/*.yaml') }}
+        restore-keys: cached-http-
+        enableCrossOsArchive: true
+
     - name: Run Zambia Dispatch Test
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: snakemake -j 1 solve_all_networks --configfile config.zm.tutorial.yaml test/config.zm.dispatch.yaml
@@ -108,6 +119,14 @@ jobs:
     - name: Run Upstream Tutorial Test
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: snakemake -j 1 solve_all_networks --configfile config.tutorial.yaml test/config.test_upstream.yaml
+
+    - name: Save HTTP download cache
+      if: always() && matrix.os == 'ubuntu' && github.event_name != 'pull_request' && steps.http-cache.outcome == 'success' && steps.http-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .cache
+        key: ${{ steps.http-cache.outputs.cache-primary-key }}
+        enableCrossOsArchive: true
 
    # TODO Uncomment once PR will be merged for GloFAS data retrieval
     # - name: Run GloFAS Integration Test
