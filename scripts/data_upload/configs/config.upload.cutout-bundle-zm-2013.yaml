@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Copy of the 2013 file of Sandbox record 470328:
+#   mkdir -p data/upload/cutout-bundle-zm-2013
+#   curl -L -o data/upload/cutout-bundle-zm-2013/bundle_cutouts_zm_2013.zip \
+#     https://sandbox.zenodo.org/records/470328/files/bundle_cutouts_zm_2013.zip
+files:
+- data/upload/cutout-bundle-zm-2013/bundle_cutouts_zm_2013.zip
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "470328"
+  production_record_id: "25517785"
+
+metadata:
+  title: "PyPSA-Zambia Weather Cutout Bundle 2013"
+  description: |
+    <p>Zipped ERA5 weather cutout for Zambia for the 2013 weather year, in the
+    databundle format used by the PyPSA-Earth <code>retrieve_databundle_light</code>
+    step (<code>bundle_cutouts_africa_zm</code> in <code>configs/bundle_config.yaml</code>).</p>
+    <p>The archive contains <code>cutout-2013-era5.nc</code>, the default
+    weather cutout of PyPSA-Zambia.</p>
+
+  creators:
+  - person_or_org:
+      name: "Simpemba, Mwiche"
+      type: personal
+      given_name: "Mwiche"
+      family_name: "Simpemba"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  keywords:
+  - weather
+  - energy system modelling
+  - ERA5
+  - atlite
+  - PyPSA-Zambia
+  - Zambia
+
+  references:
+  - reference: "Hersbach, H. et al. (2023): ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store (CDS). https://doi.org/10.24381/cds.adbb2d47"
