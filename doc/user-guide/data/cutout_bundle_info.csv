@@ -12,6 +12,6 @@ bundle_cutouts_southamerica,default,SouthAmerica,https://zenodo.org/records/1966
 bundle_cutouts_westernasia,default,WAS,https://zenodo.org/records/18033563/files/bundle_cutouts_westasia.zip?download=1,cutout-2013-era5.nc,4.08,4.09,01-01-2013,31-12-2013,24.9,63.9,8.4,44.1
 bundle_cutouts_asean,default,ASEAN,https://zenodo.org/records/20325289/files/bundle_cutouts_asean.zip?download=1,cutout-2013-era5.nc,7.34,7.35,01-01-2013,31-12-2013,89.7,141.9,-14.4,29.1
 bundle_cutouts_northeurasia,default,"LT,LV,EE,BY,RU,KZ,MN,GE",https://zenodo.org/records/18920577/files/bundle_cutouts_northeurasia.zip?download=1,cutout-2013-era5.nc,21.09,21.12,01-01-2013,31-12-2013,19.2,178.8,39.0,78.0
-bundle_cutouts_africa_zm,default,ZM,https://sandbox.zenodo.org/records/470328/files/bundle_cutouts_zm_2013.zip?download=1,cutout-2013-era5.nc,0.48,0.48,01-01-2013,31-12-2013,21.6,34.2,-18.6,-7.8
+bundle_cutouts_africa_zm,default,ZM,https://zenodo.org/records/25517785/files/bundle_cutouts_zm_2013.zip?download=1,cutout-2013-era5.nc,0.48,0.48,01-01-2013,31-12-2013,21.6,34.2,-18.6,-7.8
 bundle_cutouts_bo,default,BO,https://sandbox.zenodo.org/records/470372/files/bundle_cutouts_bo.zip?download=1,cutout-2013-era5.nc,0.65,0.65,01-01-2013,31-12-2013,-70.2,-57.0,-23.4,-9.3
 bundle_cutouts_co,default,CO,https://sandbox.zenodo.org/records/470372/files/bundle_cutouts_co.zip?download=1,cutout-2013-era5.nc,1.32,1.32,01-01-2013,31-12-2013,-85.2,-66.3,-4.8,15.6
