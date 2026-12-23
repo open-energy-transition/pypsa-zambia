@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import os
+import re
 import sys
 import warnings
 
@@ -11,11 +12,9 @@ sys.path.append("./scripts")
 from pathlib import Path
 from shutil import copyfile, move, unpack_archive
 
-from snakemake.remote.HTTP import RemoteProvider as HTTPRemoteProvider
-
-from _helpers import branch  # Remove if Snakemake >= 8.3.0
 from _helpers import (
     BASE_DIR,
+    branch,
     check_config_version,
     content_retrieve,
     copy_default_files,
@@ -28,14 +27,9 @@ from build_demand_profiles import get_load_paths_gegis
 from retrieve_databundle_light import (
     datafiles_retrivedatabundle,
     get_best_bundles_in_snakemake,
+    get_databundle_categories,
 )
-
-# TODO-MERGE check conflict resolution
 from scripts.utility_custom_features import load_mining_data, build_mining_raster
-from snakemake.remote.HTTP import RemoteProvider as HTTPRemoteProvider
-from pathlib import Path
-
-HTTP = HTTPRemoteProvider()
 
 copy_default_files()
 
@@ -50,6 +44,10 @@ configfile: "configs/data_management.yaml"
 configfile: "configs/powerplantmatching_config.yaml"
 configfile: "configs/zambia_configs/config.zm.default.yaml"
 configfile: "config_current_scenario.yaml"
+
+
+storage:
+    provider="http",
 
 
 check_config_version(config=config)
@@ -104,25 +102,42 @@ wildcard_constraints:
     sopts=r"[-+a-zA-Z0-9\.\s]*",
     discountrate=r"[-+a-zA-Z0-9\.\s]*",
     planning_horizons="20[2-9][0-9]|2100",
+    demand=r"[-+a-zA-Z0-9\.\s]*",
+    h2export="[0-9]+m?|all",
+
+
+def ensure_https(url):
+    """Add HTTPS scheme to URLs that do not specify one."""
+    url = str(url)
+    if url.startswith(("https://", "http://")):
+        return url
+    return "https://" + url
+
+
+storage cached_http:
+    provider="cached-http",
+
+
+def http_storage(url, **kwargs):
+    """Select the appropriate HTTP storage provider."""
+    url = ensure_https(url)
+    if url.split("/")[2].lower() in {"zenodo.org", "sandbox.zenodo.org"}:
+        return storage.cached_http(url, **kwargs)
+    return storage.http(url, **kwargs)
 
 
 include: "rules/retrieve.smk"
 include: "rules/postprocessing.smk"
-
-
-if config["custom_rules"] is not []:
-    for rule in config["custom_rules"]:
-
-        include: rule
-
-
+# fmt: off
+for include_rule in config.get("custom_rules", []):
+    include: include_rule
+# fmt: on
 rule clean:
     run:
-        try:
-            shell("snakemake -j 1 solve_all_networks --delete-all-output")
-        except:
-            shell("snakemake -j 1 solve_all_networks_monte --delete-all-output")
-            pass
+        shell(
+            "snakemake -j 1 solve_all_networks --delete-all-output || "
+            "snakemake -j 1 solve_all_networks_monte --delete-all-output"
+        )
         shell("snakemake -j 1 run_all_scenarios --delete-all-output")
 
 
@@ -173,28 +188,48 @@ if config["enable"].get("retrieve_databundle", True) and (
     config["countries"][0] != "ZM"
 ):
 
-    # Exclude categories which are implemented in retrieve rules (retrieve.smk)
-    bundles_to_download = get_best_bundles_in_snakemake(
-        config, exclude_categories=["natura", "hydrobasins", "cutouts", "irena"]
+    # Collect all databundle categories, except cutouts that are treated separately
+    databundle_categories = get_databundle_categories(
+        config["databundles"],
+        exclude_categories=["natura", "hydrobasins", "cutouts", "irena"],
     )
+    # get the best bundles for each category
+    bundle_dict = {
+        category: get_best_bundles_in_snakemake(config, include_categories=[category])
+        for category in databundle_categories
+    }
 
-    rule retrieve_databundle_light:
-        params:
-            bundles_to_download=bundles_to_download,
-            # TODO fix legacy input
-            hydrobasins_level=config["renewable"]["hydro"]["hydrobasins_level"],
-        output:  #expand(directory('{file}') if isdir('{file}') else '{file}', file=datafiles)
-            expand(
-                "{file}", file=datafiles_retrivedatabundle(config, bundles_to_download)
-            ),
-            # TODO Get back once we'll have regional tutorial data for landcover
-            # directory("data/landcover"),
-        log:
-            "logs/" + RDIR + "retrieve_databundle.log",
-        benchmark:
-            "benchmarks/" + RDIR + "retrieve_databundle_light"
-        script:
-            "scripts/retrieve_databundle_light.py"
+    # List selected bundles for each category
+    print("\n====================================================")
+    print("Selected bundles for each category:")
+    for category, bundles in bundle_dict.items():
+        if len(bundles) >= 1:
+            print(f"\t{category}: {bundles}")
+    print("====================================================\n")
+
+    for category, bundles in bundle_dict.items():
+        output_files = datafiles_retrivedatabundle(config, bundles)
+        contains_landcover = any([f for f in output_files if "landcover" in f])
+
+        if not bundles:
+            continue
+
+        rule:
+            name:
+                f"retrieve_databundle_{category}"
+            params:
+                tutorial=config["tutorial"],
+                bundles_to_download=bundles,
+                hydrobasins_level=config["renewable"]["hydro"]["hydrobasins_level"],
+            output:
+                expand("{file}", file=output_files),
+                branch(contains_landcover, directory("data/landcover")),
+            log:
+                "logs/" + RDIR + f"retrieve_databundle_{category}.log",
+            benchmark:
+                "benchmarks/" + RDIR + f"retrieve_databundle_{category}"
+            script:
+                "scripts/retrieve_databundle_light.py"
 
 
 if config["enable"].get("retrieve_databundle", True) and config["tutorial"]:
@@ -542,8 +577,11 @@ if config["enable"].get("retrieve_cutout", False) and (config["countries"][0] !=
         config, include_categories=["cutouts"]
     )
 
+    print("Cutout to download: ", cutout_to_download)
+
     rule retrieve_cutout:
         params:
+            tutorial=config["tutorial"],
             bundles_to_download=cutout_to_download,
             hydrobasins_level=[],
         input:
@@ -612,7 +650,30 @@ else:
     cost_directory = ""
 
 
+if config["enable"].get("retrieve_cost_data", True):
+
+    rule retrieve_cost_data:
+        params:
+            version=config["costs"]["technology_data_version"],
+        input:
+            storage.http(
+                f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/outputs/{cost_directory}"
+                + "costs_{planning_horizons}.csv",
+                keep_local=True,
+            ),
+        output:
+            "resources/" + RDIR + "costs_{planning_horizons}.csv",
+        log:
+            "logs/" + RDIR + "retrieve_cost_data_{planning_horizons}.log",
+        resources:
+            mem_mb=5000,
+        run:
+            move(input[0], output[0])
+
+
 rule process_cost_data:
+    wildcard_constraints:
+        scope=r"elec|sec",
     params:
         costs=config["costs"],
         max_hours=config["electricity"]["max_hours"],
@@ -621,15 +682,15 @@ rule process_cost_data:
         network="networks/" + RDIR + "base.nc",
         costs=branch(
             config["enable"].get("retrieve_cost_data", True),
-            "resources/" + RDIR + "costs_{year}.csv",
+            "resources/" + RDIR + "costs_{planning_horizons}.csv",
             "data/costs.csv",
         ),
     output:
-        "resources/" + RDIR + "costs_{year}_{scope}.csv",
+        "resources/" + RDIR + "costs_{planning_horizons}_{scope}.csv",
     log:
-        "logs/" + RDIR + "build_cost_data_{year}_{scope}.log",
+        "logs/" + RDIR + "build_cost_data_{planning_horizons}_{scope}.log",
     benchmark:
-        "benchmarks/" + RDIR + "build_cost_data_{year}_{scope}"
+        "benchmarks/" + RDIR + "build_cost_data_{planning_horizons}_{scope}"
     threads: 1
     resources:
         mem_mb=4000,
@@ -671,24 +732,60 @@ rule build_demand_profiles:
 def inputs_hydro(w):
     if w.technology == "hydro":
         HYDRO_PROFILES = {
-            "hydro_capacities": "data/hydro_capacities.csv",
+            "hydro_capacities": config["renewable"]["hydro"]["hydro_capacities"],
             "eia_hydro_generation": "data/eia_hydro_annual_generation.csv",
             "irena_stats": "data/IRENA_Statistics_Extract_2025H2.xlsx",
             "powerplants": "resources/" + RDIR + "powerplants.csv",
             "hydrobasins": config["renewable"]["hydro"]["resource"]["hydrobasins"],
         }
+
         return HYDRO_PROFILES
     else:
         return {}
 
 
+GLOFAS_GRID_MATCHING = (
+    config["renewable"]["hydro"].get("glofas", {}).get("grid_matching", {})
+)
+
+
+def glofas_matching_inputs():
+    from pathlib import Path
+
+    if GLOFAS_GRID_MATCHING.get("method", "nearest") == "nearest":
+        return []
+
+    paths = [
+        GLOFAS_GRID_MATCHING.get("upstream_area"),
+        GLOFAS_GRID_MATCHING.get("catchments"),
+    ]
+
+    if not all(paths):
+        raise ValueError(
+            "GloFAS catchment matching requires an upstream area NetCDF "
+            "(upstream_area) and catchment polygons (catchments). "
+            "See the hydro configuration documentation for download instructions."
+        )
+
+    catchments = Path(paths[1])
+    if catchments.suffix.lower() == ".shp":
+        paths.extend(
+            str(catchments.with_suffix(ext)) for ext in [".dbf", ".shx", ".prj"]
+        )
+
+    return paths
+
+
 rule build_glofas_profile:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         profile="resources/" + RDIR + "renewable_profiles/profile_hydro_glofas.nc",
     log:
@@ -705,10 +802,13 @@ rule build_glofas_profile:
 rule build_glofas_potential:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         potential="resources/" + RDIR + "potential_hydro_glofas.nc",
         # potential="data/hydro_profiles/glofas_potential.nc",
@@ -724,6 +824,10 @@ rule build_glofas_potential:
 
 
 rule build_renewable_profiles:
+    wildcard_constraints:
+        technology="(?:"
+        + "|".join(re.escape(tech) for tech in config["renewable"])
+        + ")",
     params:
         crs=config["crs"],
         renewable=config["renewable"],
@@ -756,6 +860,119 @@ rule build_renewable_profiles:
         mem_mb=ATLITE_NPROCESSES * 5000,
     script:
         "scripts/build_renewable_profiles.py"
+
+
+HYDRO_CASCADE = config["renewable"]["hydro"].get("cascading", {})
+HYDRO_CASCADE_EXPLICIT_TOPOLOGY = HYDRO_CASCADE.get("topology")
+HYDRO_CASCADE_TOPOLOGY_GENERATION = HYDRO_CASCADE.get("topology_generation", {})
+HYDRO_CASCADE_GENERATED_TOPOLOGY = f"resources/{RDIR}hydro_cascade_topology.csv"
+HYDRO_CASCADE_TOPOLOGY_LEVEL = int(
+    HYDRO_CASCADE_TOPOLOGY_GENERATION.get("hydrobasins_level", 9)
+)
+# Text file listing regional HydroBASINS shapefile paths at the selected level.
+# Generated by prepare_hydrobasins_cascade_topology; not spatial data itself.
+HYDRO_CASCADE_TOPOLOGY_HYDROBASINS_MANIFEST = (
+    "data/hydrobasins/"
+    f"hybas_cascade_topology_lev{HYDRO_CASCADE_TOPOLOGY_LEVEL:02d}.txt"
+)
+
+if (
+    HYDRO_CASCADE_TOPOLOGY_GENERATION.get("enable", False)
+    and config["data"]["hydrobasins"]["source"] != "build"
+):
+    raise ValueError(
+        "Automatic hydro cascade topology generation currently requires "
+        "data.hydrobasins.source: build, because the topology workflow "
+        "requires access to configurable HydroBASINS levels."
+    )
+
+HYDRO_CASCADE_TOPOLOGY_CANDIDATES = (
+    f"resources/{RDIR}hydro_cascade_topology_candidates.csv"
+)
+
+if (
+    HYDRO_CASCADE_TOPOLOGY_GENERATION.get("enable", False)
+    and HYDRO_CASCADE_EXPLICIT_TOPOLOGY
+):
+    raise ValueError(
+        "renewable.hydro.cascading.topology and "
+        "renewable.hydro.cascading.topology_generation.enable cannot be "
+        "configured together. Disable automatic topology generation or "
+        "remove the explicit topology."
+    )
+
+HYDRO_CASCADE_TOPOLOGY = (
+    HYDRO_CASCADE_GENERATED_TOPOLOGY
+    if HYDRO_CASCADE_TOPOLOGY_GENERATION.get("enable", False)
+    else HYDRO_CASCADE_EXPLICIT_TOPOLOGY
+)
+HYDRO_CASCADE_TOPOLOGY_AMBIGUITIES = (
+    f"resources/{RDIR}hydro_cascade_topology_ambiguities.csv"
+)
+
+if HYDRO_CASCADE.get("enable", False) and not HYDRO_CASCADE_TOPOLOGY:
+    raise ValueError(
+        "renewable.hydro.cascading.topology must be configured "
+        "when cascading hydro is enabled."
+    )
+
+
+if HYDRO_CASCADE_TOPOLOGY_GENERATION.get("enable", False):
+
+    rule build_hydro_cascade_topology:
+        params:
+            technologies=["Reservoir"],
+            # Effective mean river velocity [m/s]; subject to hydro validation.
+            river_flow_speed=HYDRO_CASCADE_TOPOLOGY_GENERATION.get(
+                "river_flow_speed",
+                1.0,
+            ),
+        input:
+            powerplants="resources/" + RDIR + "powerplants.csv",
+            hydrobasins=HYDRO_CASCADE_TOPOLOGY_HYDROBASINS_MANIFEST,
+        output:
+            topology=HYDRO_CASCADE_GENERATED_TOPOLOGY,
+            candidates=HYDRO_CASCADE_TOPOLOGY_CANDIDATES,
+            ambiguous=HYDRO_CASCADE_TOPOLOGY_AMBIGUITIES,
+        log:
+            "logs/" + RDIR + "build_hydro_cascade_topology.log",
+        benchmark:
+            "benchmarks/" + RDIR + "build_hydro_cascade_topology"
+        script:
+            "scripts/build_hydro_cascade_topology.py"
+
+
+if HYDRO_CASCADE.get("enable", False):
+
+    rule build_hydro_cascade_profile:
+        params:
+            hydro=config["renewable"]["hydro"],
+            geo_crs=config["crs"]["geo_crs"],
+        input:
+            powerplants="resources/" + RDIR + "powerplants.csv",
+            hydrobasins=config["renewable"]["hydro"]["resource"]["hydrobasins"],
+            topology=HYDRO_CASCADE_TOPOLOGY,
+            matching=lambda wildcards: (
+                glofas_matching_inputs()
+                if config["renewable"]["hydro"].get("source", "era5") == "custom"
+                else []
+            ),
+            cutout=(
+                "cutouts/" + config["atlite"].get("hydro")
+                if config["renewable"]["hydro"].get("source", "era5") == "custom"
+                else "cutouts/" + CDIR + config["renewable"]["hydro"]["cutout"] + ".nc"
+            ),
+        output:
+            profile="resources/" + RDIR + "renewable_profiles/profile_hydro_cascade.nc",
+        log:
+            "logs/" + RDIR + "build_hydro_cascade_profile.log",
+        benchmark:
+            "benchmarks/" + RDIR + "build_hydro_cascade_profile"
+        threads: ATLITE_NPROCESSES
+        resources:
+            mem_mb=ATLITE_NPROCESSES * 5000,
+        script:
+            "scripts/build_hydro_cascade_profiles.py"
 
 
 rule build_powerplants:
@@ -794,6 +1011,21 @@ rule build_powerplants:
         "scripts/build_powerplants.py"
 
 
+def hydro_cascade_inputs(include_profile=True):
+    """Return optional inputs required when cascading hydro is enabled."""
+    if not HYDRO_CASCADE.get("enable", False):
+        return {}
+
+    inputs = {"hydro_cascade_topology": HYDRO_CASCADE_TOPOLOGY}
+
+    if include_profile:
+        inputs["profile_hydro_cascade"] = (
+            f"resources/{RDIR}renewable_profiles/profile_hydro_cascade.nc"
+        )
+
+    return inputs
+
+
 if config["validation"].get("biomass"):
 
     # TODO-MERGE check conflicts resolution
@@ -826,11 +1058,12 @@ if config["validation"].get("biomass"):
                 for attr, fn in d.items()
                 if str(fn).startswith("data/")
             },
+            **hydro_cascade_inputs(),
             base_network="networks/" + RDIR + "base.nc",
             tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
             powerplants="resources/" + RDIR + "powerplants.csv",
             gadm_shapes="resources/" + RDIR + "shapes/gadm_shapes.geojson",
-            hydro_capacities="data/hydro_capacities.csv",
+            hydro_capacities=config["renewable"]["hydro"]["hydro_capacities"],
             demand_profiles="resources/" + RDIR + "demand_profiles.csv",
             nuclear_p_max_pu="data/nuclear_p_max_pu.csv",
             biomass_geojson="data/biomass.geojson",
@@ -882,11 +1115,12 @@ else:
                 for attr, fn in d.items()
                 if str(fn).startswith("data/")
             },
+            **hydro_cascade_inputs(),
             base_network="networks/" + RDIR + "base.nc",
             tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
             powerplants="resources/" + RDIR + "powerplants.csv",
             gadm_shapes="resources/" + RDIR + "shapes/gadm_shapes.geojson",
-            hydro_capacities="data/hydro_capacities.csv",
+            hydro_capacities=config["renewable"]["hydro"]["hydro_capacities"],
             demand_profiles="resources/" + RDIR + "demand_profiles.csv",
             nuclear_p_max_pu="data/nuclear_p_max_pu.csv",
         output:
@@ -1103,6 +1337,7 @@ rule add_extra_components:
         electricity=config["electricity"],
         csp_model=config["renewable"]["csp"]["csp_model"],
     input:
+        **hydro_cascade_inputs(include_profile=False),
         network="networks/" + RDIR + "elec_s{simpl}_{clusters}.nc",
         tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
     output:
@@ -1122,7 +1357,7 @@ if config["co2"]["automatic_emission"]["enable"]:
 
     rule retrieve_emissions:
         input:
-            HTTP.remote(
+            storage.http(
                 "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
                 keep_local=True,
             ),
@@ -1151,6 +1386,22 @@ if config["co2"]["automatic_emission"]["enable"]:
             "scripts/build_co2_emissions.py"
 
 
+INTERCONNECTOR_CONFIG = config["validation"]["interconnectors"]
+
+
+def interconnector_input(key, enabled=True, required=False):
+    """Return configured interconnector inputs only when needed."""
+    if not INTERCONNECTOR_CONFIG.get("enable", False) or not enabled:
+        return []
+
+    path = INTERCONNECTOR_CONFIG.get(key)
+
+    if required and not path:
+        raise ValueError(f"Missing interconnector configuration: {key}")
+
+    return path or []
+
+
 rule prepare_network:
     params:
         links=config["links"],
@@ -1158,6 +1409,7 @@ rule prepare_network:
         s_max_pu=config["lines"]["s_max_pu"],
         electricity=config["electricity"],
         co2=config["co2"],
+        direct_only=INTERCONNECTOR_CONFIG.get("direct_only", False),
     input:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
         **branch(
@@ -1165,9 +1417,28 @@ rule prepare_network:
             {"emissions": "resources/" + RDIR + "co2_emissions_elec_and_heat.csv"},
         ),
         tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
-        power_pool_countries="data/sapp_countries.csv",
-        power_pool_links="data/sapp_links.csv",
-        substations="data/zm_substations.csv",
+        power_pool_countries=lambda wildcards: interconnector_input(
+            "countries_file", required=True
+        ),
+        power_pool_links=lambda wildcards: interconnector_input(
+            "links_file", required=True
+        ),
+        substations=lambda wildcards: interconnector_input(
+            "substations_file", required=True
+        ),
+        annual_trade=lambda wildcards: interconnector_input(
+            "annual_trade_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
+        monthly_trade=lambda wildcards: interconnector_input(
+            "monthly_trade_profiles",
+            enabled=INTERCONNECTOR_CONFIG.get("seasonal_trade", False),
+            required=True,
+        ),
+        capacity_overrides=lambda wildcards: interconnector_input(
+            "capacity_overrides_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
     output:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc",
     log:
@@ -1389,6 +1660,8 @@ rule solve_sector_networks:
 
 
 rule prepare_ports:
+    input:
+        ports="data/ports/UpdatedPub150.csv",
     params:
         custom_export=config["custom_data"]["export_ports"],
     output:
@@ -1409,6 +1682,8 @@ rule prepare_airports:
 
 
 rule prepare_urban_percent:
+    input:
+        urban_percent_raw="data/urban_percent_raw.csv",
     output:
         urban_percent="resources/" + SECDIR + "urban_percent.csv",
     script:
@@ -1424,7 +1699,7 @@ rule prepare_transport_data_input:
 
 rule retrieve_potash_data:
     input:
-        potash_zip=HTTP.remote(
+        potash_zip=storage.http(
             "https://pubs.usgs.gov/sir/2010/5090/s/PotashGIS.zip",
             keep_local=True,
         ),
@@ -1633,6 +1908,7 @@ rule add_export:
         endogenous_price=config["export"]["endogenous_price"],
         snapshots=config["snapshots"],
         h2export=config["export"]["h2export"],
+        crs=config["crs"],
     input:
         export_ports="resources/" + SECDIR + "export_ports.csv",
         costs="resources/" + RDIR + "costs_{planning_horizons}_sec.csv",
@@ -2387,6 +2663,15 @@ rule retrieve_ammonia_dataset:
         "scripts/retrieve_ammonia_dataset.py"
 
 
+rule retrieve_urban_percent:
+    params:
+        url_urban_percent="https://zenodo.org/records/23242372/files/US_PopTotal.csv.7z?download=1",
+    output:
+        urban_percent_raw="data/urban_percent_raw.csv",
+    script:
+        "scripts/retrieve_urban_percent.py"
+
+
 rule build_ammonia_production:
     input:
         ammonia_plants="data/industry/ammonia_plants.csv",
@@ -2435,7 +2720,7 @@ rule build_existing_heating_distribution:
         + "logs/build_existing_heating_distribution_s{simpl}_{clusters}_{planning_horizons}.log",
     benchmark:
         RESDIR
-        +"benchmarks/build_existing_heating_distribution/s{simpl}_{clusters}_{planning_horizons}"
+        + "benchmarks/build_existing_heating_distribution/s{simpl}_{clusters}_{planning_horizons}"
     script:
         "scripts/build_existing_heating_distribution.py"
 
@@ -2489,7 +2774,7 @@ if config["foresight"] == "myopic":
             + "logs/add_existing_baseyear_elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_{planning_horizons}_{discountrate}.log",
         benchmark:
             RESDIR
-            +"benchmarks/add_existing_baseyear/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_{planning_horizons}_{discountrate}"
+            + "benchmarks/add_existing_baseyear/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_{planning_horizons}_{discountrate}"
         script:
             "scripts/add_existing_baseyear.py"
 
@@ -2506,7 +2791,6 @@ if config["foresight"] == "myopic":
         planning_horizons = config["scenario"]["planning_horizons"]
         i = planning_horizons.index(int(w.planning_horizons))
         planning_horizon_p = str(planning_horizons[i - 1])
-
         return (
             RESDIR
             + "postnetworks/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}_{sopts}_"
@@ -2625,7 +2909,6 @@ rule run_scenario:
         scenario_runner=1,  # ensures only one scenario runs at a time (shared config_current_scenario.yaml)
     run:
         from subprocess import run
-
         import yaml
         from build_test_configs import create_test_config
 
@@ -2637,7 +2920,6 @@ rule run_scenario:
                 # is a merge of config.default and validation_dispatch_zambia config
                 .get("base_config", "model_run_config.yaml")
             )
-
             # Ensure the scenario name matches the name of the configuration
         create_test_config(
             input.diff_config,
@@ -2661,7 +2943,6 @@ rule run_scenario:
         )
         os.makedirs(os.path.dirname(output.copyconfig), exist_ok=True)
         copyfile("config_current_scenario.yaml", output.copyconfig)
-
 
 
 rule run_all_scenarios:

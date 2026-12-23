@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Copies of the upstream PyPSA-Earth bundles from Sandbox record 323567:
+#   mkdir -p data/upload/pypsa-earth-databundle && cd data/upload/pypsa-earth-databundle
+#   curl -LO https://sandbox.zenodo.org/records/323567/files/natura_wpda_CC0.zip
+#   curl -LO https://sandbox.zenodo.org/records/323567/files/bundle_data_earth.zip
+files:
+- data/upload/pypsa-earth-databundle/natura_wpda_CC0.zip
+- data/upload/pypsa-earth-databundle/bundle_data_earth.zip
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "323567"
+  production_record_id: "25504484"
+
+metadata:
+  title: "PyPSA-Earth Databundle and Natura Raster used by PyPSA-Zambia"
+  description: |
+    <p>Copy of the PyPSA-Earth input data used by PyPSA-Zambia, prepared by the
+    PyPSA meets Earth initiative and published upstream as
+    <a href="https://doi.org/10.5281/zenodo.18033571">PyPSA-Earth Databundle
+    (10.5281/zenodo.18033571)</a>.</p>
+    <ul>
+    <li><code>bundle_data_earth.zip</code>: unpacked into <code>data/</code>.
+    Exclusive Economic Zones (Marine Regions, EEZ v11), GEBCO 2025 bathymetry,
+    Copernicus PROBA-V LC100 land cover, gridded GDP (Kummu et al. 2020) and
+    GlobalEnergyGIS demand time series (SSP2-2.6).</li>
+    <li><code>natura_wpda_CC0.zip</code>: the protected-area raster
+    <code>natura.tiff</code>, used as the land-use exclusion layer.</li>
+    </ul>
+    <p>The contents are identical to the upstream record; the upstream copy also
+    contains the GDP and Copernicus licence files. Each source dataset keeps its
+    own licence and terms of use, listed in the upstream record.</p>
+
+  creators:
+  - person_or_org:
+      name: "Hampp, Johannes"
+      type: personal
+      given_name: "Johannes"
+      family_name: "Hampp"
+  - person_or_org:
+      name: "Nitschke, Eric"
+      type: personal
+      given_name: "Eric"
+      family_name: "Nitschke"
+  - person_or_org:
+      name: "Parzen, Maximilian"
+      type: personal
+      given_name: "Maximilian"
+      family_name: "Parzen"
+  - person_or_org:
+      name: "Fioriti, Davide"
+      type: personal
+      given_name: "Davide"
+      family_name: "Fioriti"
+
+  keywords:
+  - energy system modelling
+  - PyPSA
+  - PyPSA-Earth
+  - PyPSA-Zambia
+
+  references:
+  - reference: "Parzen M., Abdel-Khalek H., Fedotova E., Mahmood M., Frysztacki M.M., Hampp J., Franken L., Schumm L., Neumann F., Poli D., Kiprakis A., Fioriti D. PyPSA-Earth. A new global open energy system optimization model demonstrated in Africa. Applied Energy 2023; 341: 121096. https://doi.org/10.1016/j.apenergy.2023.121096"
+
+  related_identifiers:
+  - identifier: "10.5281/zenodo.18033571"
+    scheme: doi
+    relation_type:
+      id: isidenticalto
+    resource_type:
+      id: dataset
+  - identifier: "https://github.com/open-energy-transition/pypsa-zambia"
+    scheme: url
+    relation_type:
+      id: issupplementto
+    resource_type:
+      id: software

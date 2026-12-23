@@ -20,6 +20,7 @@
 *.done
 *.tif
 *.csv
+!doc/user-guide/data/cutout_bundle_info.csv
 *.geojson
 *.nc
 *.xls
@@ -33,6 +34,10 @@ dag.svg
 gurobi.log
 gadm_shapes.geojson
 doc/*.vscode/settings.json
+CLAUDE.md
+
+# credential files
+.env
 
 # Untracked folders (and files within)
 bak
