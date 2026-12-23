@@ -141,7 +141,7 @@ Add `--dry-run` to any command to check the configurations and see what would be
 
 ### Uploading a new version of a dataset
 
-To upload changed files as a new version of an existing record, update the files and the `version` in the YAML configuration, then run:
+To upload changed files as a new version of an existing record, update the full list of files for a record and the `version` in the YAML configuration, then run:
 
 ```bash
 python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.upload.{dataset}.yaml --new-version
