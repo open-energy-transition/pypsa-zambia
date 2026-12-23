@@ -191,7 +191,7 @@ python scripts/data_upload/zenodo_upload.py scripts/data_upload/configs/config.u
 
 ### Uploading several datasets at once
 
-The script accepts several configurations, for example with a shell wildcard. `config.upload.defaults.yaml` is ignored. Given without an ID, `--from-sandbox` takes the files from each configuration's `sandbox_record_id`, so all Sandbox datasets can be moved in one go:
+The script can accept several configuration files which can be teransfererd with a shell wildcard. `config.upload.defaults.yaml` is ignored. Given without an ID, `--from-sandbox` takes the files from each configuration's `sandbox_record_id`, so all Sandbox datasets can be moved in one go:
 
 ```bash
 # Check first: lists the files that would be copied, changes nothing
