@@ -31,6 +31,8 @@ from retrieve_databundle_light import (
 )
 from scripts.utility_custom_features import load_mining_data, build_mining_raster
 
+from snakemake.utils import min_version
+
 min_version("8.26.0")
 
 copy_default_files()
