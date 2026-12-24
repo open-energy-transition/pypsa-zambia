@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
+* Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
+
 * Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
