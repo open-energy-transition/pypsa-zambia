@@ -26,6 +26,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
+* Speed up the Zambia CI by caching cached-http downloads across runs and operating systems, and drop the racy artifact re-download step from `test_zambia.yml` [PR #524](https://github.com/open-energy-transition/pypsa-zambia/pull/524).
+
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
+
 * Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
