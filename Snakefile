@@ -46,12 +46,6 @@ configfile: "configs/zambia_configs/config.zm.default.yaml"
 configfile: "config_current_scenario.yaml"
 
 
-storage:
-    provider="cached-http",
-    cache=".cache",  # Default location
-    max_concurrent_downloads=3,  # Download max 3 files at once
-
-
 check_config_version(config=config)
 
 config = migrate_config(config)
@@ -116,12 +110,17 @@ def ensure_https(url):
     return "https://" + url
 
 
-storage cached_http:
+storage:
     provider="cached-http",
+    cache=".cache",  # Sets local location for cache, required for CI caching
+    max_concurrent_downloads=3,  # Download max 3 files at once
 
 
 def http_storage(url, **kwargs):
-    """Select the appropriate HTTP storage provider."""
+    """Select the appropriate HTTP storage provider.
+
+    This can be removed once snakemake-plugin-storage-cached-http v0.4 is released
+    """
     url = ensure_https(url)
     if url.split("/")[2].lower() in {"zenodo.org", "sandbox.zenodo.org"}:
         return storage.cached_http(url, **kwargs)
