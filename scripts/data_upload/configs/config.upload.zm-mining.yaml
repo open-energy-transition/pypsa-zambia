@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Only the two files of Sandbox record 495635 used by the workflow; the global
+# mining polygons geopackage in that record is third-party data and left out.
+files:
+- data/mining/zambia_provincial_mining_demand.csv
+- data/mining/zambia_pangaea_mining_polygons.csv
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "495635"
+  production_record_id: "25496318"
+
+metadata:
+  title: "PyPSA-Zambia Mining Demand and Mining Areas"
+  description: |
+    <p>Data used by PyPSA-Zambia to distribute the electricity demand of the
+    mining sector across Zambia.</p>
+    <ul>
+      <li><code>zambia_provincial_mining_demand.csv</code>: mining electricity
+      demand (GWh) per province, taken from the Energy Regulation Board (ERB)
+      of Zambia</li>
+      <li><code>zambia_pangaea_mining_polygons.csv</code>: mining areas in
+      Zambia (province, area in km², WKT geometry), extracted from the global
+      mining polygons dataset published on PANGAEA</li>
+    </ul>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report. https://www.erb.org.zm/"
+  - reference: "Maus, V., da Silva, D.M., Gutschlhofer, J. et al. An update on global mining land use. Scientific Data 9, 433 (2022). https://doi.org/10.1038/s41597-022-01547-4"
