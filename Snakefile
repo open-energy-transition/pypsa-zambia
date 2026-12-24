@@ -47,7 +47,9 @@ configfile: "config_current_scenario.yaml"
 
 
 storage:
-    provider="http",
+    provider="cached-http",
+    cache=".cache",  # Default location
+    max_concurrent_downloads=3,  # Download max 3 files at once
 
 
 check_config_version(config=config)
@@ -123,7 +125,7 @@ def http_storage(url, **kwargs):
     url = ensure_https(url)
     if url.split("/")[2].lower() in {"zenodo.org", "sandbox.zenodo.org"}:
         return storage.cached_http(url, **kwargs)
-    return storage.http(url, **kwargs)
+    return storage(url, **kwargs)
 
 
 include: "rules/retrieve.smk"
@@ -656,7 +658,7 @@ if config["enable"].get("retrieve_cost_data", True):
         params:
             version=config["costs"]["technology_data_version"],
         input:
-            storage.http(
+            storage(
                 f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/outputs/{cost_directory}"
                 + "costs_{planning_horizons}.csv",
                 keep_local=True,
@@ -1355,22 +1357,6 @@ rule add_extra_components:
 
 if config["co2"]["automatic_emission"]["enable"]:
 
-    rule retrieve_emissions:
-        input:
-            storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-                keep_local=True,
-            ),
-        output:
-            edgar_folder=directory("data/co2_emissions/"),
-            edgar_zip="data/co2_emissions/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-            edgar_xlsx="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
-        log:
-            "logs/" + RDIR + "retrieve_emissions.log",
-        run:
-            move(input[0], output.edgar_zip)
-            unpack_archive(output.edgar_zip, extract_dir=output.edgar_folder)
-
     rule build_co2_emissions:
         input:
             edgar="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
@@ -1699,7 +1685,7 @@ rule prepare_transport_data_input:
 
 rule retrieve_potash_data:
     input:
-        potash_zip=storage.http(
+        potash_zip=storage(
             "https://pubs.usgs.gov/sir/2010/5090/s/PotashGIS.zip",
             keep_local=True,
         ),

@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
+* Updates the snakemake-storage-plugin-cached-http so that user agent headers are passed to Zenodo to avoid rate limiting [PR #523](https://github.com/open-energy-transition/pypsa-zambia/pull/523)
+
 * Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
@@ -44,6 +46,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 
 ### New Features and Major Changes from upstream
+
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
 * Enable support of PyPSA 1+ and improve environment [PR #1676](https://github.com/pypsa-meets-earth/pypsa-earth/pull/1676)
 

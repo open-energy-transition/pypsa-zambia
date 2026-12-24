@@ -10,6 +10,7 @@ platforms = ["linux-64", "osx-64", "osx-arm64", "win-64"]
 [dependencies]
 python = ">=3.10,<3.14"
 pip = "*"
+setuptools = "<81"
 
 pypsa = ">=0.33"
 linopy = ">=0.6.5,<0.9"
@@ -23,10 +24,9 @@ xlrd = "*"
 openpyxl = "*"
 seaborn = "*"
 snakemake-minimal = ">=8.26.0"
-snakemake-storage-plugin-http = ">=0.3"
-snakemake-storage-plugin-cached-http = ">=0.2.1"
+# snakemake-storage-plugin-cached-http = ">=0.2.1"
 memory_profiler = "*"
-"ruamel.yaml" = ">=0.17"
+"ruamel.yaml" = ">=0.18"
 pytables = "*"
 pyscipopt = "*"
 scip = "<=10.0.2"  # experienced issues with 10.0.3 and 10.1. ImportError: libscip.so.10.0: cannot open shared object file
@@ -81,9 +81,16 @@ gurobi = "*"
 # Command Line Interface
 rich = "*"
 
+# Avoid cuda versions of pyarrow
+pyarrow-core = { version = "*", build = "*cpu*" }
+
+[pypi-dependencies]
+snakemake-storage-plugin-cached-http = { git = "https://github.com/willu47/snakemake-storage-plugin-cached-http", rev = "4565af2da96834d7171c1eb946855ea4552d6b46" }
+
 [environments]
 pypsa-earth = ["default"]
 pypsa-earth-cli = ["pypsa-earth-cli"]
+lock = { features = ["lock"], no-default-feature = true }
 
 [tasks]
 install-kernel = "ipython kernel install --user --name=pypsa-earth"
@@ -94,3 +101,9 @@ typer = "*"
 
 [feature.pypsa-earth-cli.tasks]
 pypsa-earth-cli = "python scripts/non_workflow/pypsa_earth_cli.py"
+
+[feature.lock.dependencies]
+conda-lock = "*"
+
+[feature.lock.tasks]
+update-lock-files = "bash scripts/non_workflow/update_lock_files.sh"
