@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Copy of Sandbox record 514032, the fallback of rules/retrieve.smk for configs
+# without a custom-powerplants version:
+#   mkdir -p data/upload/custom-powerplants-legacy
+#   curl -L -o data/upload/custom-powerplants-legacy/custom_powerplants.csv \
+#     https://sandbox.zenodo.org/records/514032/files/custom_powerplants.csv
+files:
+- data/upload/custom-powerplants-legacy/custom_powerplants.csv
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "514032"
+  production_record_id: "25517779"
+
+metadata:
+  title: "PyPSA-Zambia Power Plant Inventory (legacy)"
+  description: |
+    <p>Earlier version of the Zambian power plant inventory used by
+    PyPSA-Zambia (<code>custom_powerplants.csv</code>): existing hydro,
+    thermal, solar and other plants with capacity, technology, location and
+    commissioning dates, in the powerplantmatching format.</p>
+    <p>PyPSA-Zambia uses this file only for configurations that do not select a
+    version of the <em>PyPSA-Zambia Power Plant Inventory</em> dataset. Newer
+    versions are published under that title.</p>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report 2024. https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf"
