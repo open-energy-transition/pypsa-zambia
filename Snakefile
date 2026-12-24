@@ -31,6 +31,8 @@ from retrieve_databundle_light import (
 )
 from scripts.utility_custom_features import load_mining_data, build_mining_raster
 
+min_version("8.26.0")
+
 copy_default_files()
 
 EXPAND_HYDRO = False
@@ -122,8 +124,6 @@ def http_storage(url, **kwargs):
     This can be removed once snakemake-plugin-storage-cached-http v0.4 is released
     """
     url = ensure_https(url)
-    if url.split("/")[2].lower() in {"zenodo.org", "sandbox.zenodo.org"}:
-        return storage.cached_http(url, **kwargs)
     return storage(url, **kwargs)
 
 
