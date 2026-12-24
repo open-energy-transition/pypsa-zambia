@@ -29,7 +29,7 @@ repos:
 
 # Sort package imports alphabetically
 - repo: https://github.com/PyCQA/isort
-  rev: 10.0.0b3
+  rev: 10.0.0b4
   hooks:
   - id: isort
     args: ["--profile", "black", "--filter-files"]
@@ -60,7 +60,7 @@ repos:
 
 # Formatting with "black" coding style
 - repo: https://github.com/psf/black-pre-commit-mirror
-  rev: 26.10.1
+  rev: 26.12.0
   hooks:
   # Format Python files
   - id: black
@@ -78,7 +78,7 @@ repos:
 
 # Do YAML formatting (before the linter checks it for misses)
 - repo: https://github.com/macisamuele/language-formatters-pre-commit-hooks
-  rev: v2.16.0
+  rev: v2.17.0
   hooks:
   - id: pretty-format-yaml
     exclude: (pinned\.yaml$|configtables/snippets/|pixi\.lock$)
@@ -94,7 +94,7 @@ repos:
 
 # Format Snakemake rule / workflow files
 - repo: https://github.com/snakemake/snakefmt
-  rev: v2.1.0
+  rev: v2.1.1
   hooks:
   - id: snakefmt
     args: [--no-sort]
