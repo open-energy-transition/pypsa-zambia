@@ -180,7 +180,7 @@ dependencies:
 - holoviews=1.23.2=pyhd8ed1ab_0
 - hpack=4.2.0=pyhd8ed1ab_0
 - httpcore=1.0.9=pyh29332c3_0
-- httpx=0.28.1=pyhd8ed1ab_0
+- httpx=0.29.0=pyhd8ed1ab_0
 - humanfriendly=10.0=pyh707e725_8
 - hvplot=0.12.2=pyhd8ed1ab_0
 - hyperframe=6.1.0=pyhd8ed1ab_0

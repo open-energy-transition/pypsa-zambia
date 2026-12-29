@@ -55,6 +55,7 @@ dependencies:
 - tqdm
 - pytz
 - currencyconverter
+- httpx>=0.29.0
 
 # Cloud download
 - googledrivedownloader>=1.1

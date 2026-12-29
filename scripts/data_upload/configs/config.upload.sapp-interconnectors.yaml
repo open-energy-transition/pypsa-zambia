@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Only these two files of Sandbox record 471583 are used by the workflow.
+files:
+- data/zm_substations.csv
+- data/sapp_links.csv
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "471583"
+  production_record_id: "25496304"
+
+metadata:
+  title: "PyPSA-Zambia SAPP Interconnectors"
+  description: |
+    <p>Cross-border interconnection points and transmission links between
+    Zambia and its neighbours in the Southern African Power Pool (SAPP),
+    used by PyPSA-Zambia to model regional electricity trade.</p>
+    <ul>
+      <li><code>zm_substations.csv</code>: border substations (name, latitude, longitude)</li>
+      <li><code>sapp_links.csv</code>: interconnectors with their capacity (MW) and voltage (kV)</li>
+    </ul>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report 2024. https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf"
+  - reference: "Southern African Power Pool (SAPP). Interconnectors. https://www.sapp.co.zw/interconnectors"

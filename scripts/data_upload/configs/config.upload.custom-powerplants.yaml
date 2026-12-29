@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root.
+# Left empty: the files are taken from the Sandbox record with --from-sandbox.
+files: []
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "537704"
+  production_record_id: "25498526"
+
+# v4 (dispatch validation, Sandbox record 499641) is published as 25080751.
+# v6 (capacity expansion, Sandbox record 537704) is added as its new version.
+metadata:
+  title: "PyPSA-Zambia Power Plant Inventory"
+  description: |
+    <p>Curated power plant inventory for power system modelling of Zambia and
+    the Southern African Power Pool (SAPP).</p>
+    <p>Data is derived from reports published by the Energy Regulation Board
+    (ERB), Zambia and from the SAPP website. Users should refer to the
+    original sources for official use.</p>
+    <ul>
+      <li>ERB Report: https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf</li>
+      <li>SAPP: https://www.sapp.co.zw/interconnectors</li>
+    </ul>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"
+
+  # The sources are cited here rather than credited as authors
+  references:
+  - reference: "Energy Regulation Board (ERB), Zambia. Energy Sector Report 2024. https://www.erb.org.zm/wp-content/uploads/files/esr2024.pdf"
+  - reference: "Southern African Power Pool (SAPP). Interconnectors. https://www.sapp.co.zw/interconnectors"
+  version: "v6"

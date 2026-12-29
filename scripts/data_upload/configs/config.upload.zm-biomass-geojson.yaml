@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Open Energy Transition gGmbH
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Files to upload with --upload or --new-version, relative to the repository root
+files:
+- data/biomass.geojson
+
+# Filled in by --upload and --new-version; a set ID makes --upload skip the config
+zenodo:
+  sandbox_record_id: "505798"
+  production_record_id: "25496338"
+
+metadata:
+  title: "PyPSA-Zambia Biomass Potential by Province (GeoJSON)"
+  description: |
+    <p>Province shapes of Zambia with their biomass power potential (MW),
+    used by PyPSA-Zambia to add extendable biomass generators. Each bus gets
+    an equal share of its province's potential.</p>
+    <p>The tabular version of the same potentials is published as
+    <em>PyPSA-Zambia Biomass Potential</em>.</p>
+
+  creators:
+  - person_or_org:
+      name: "Chitandula, Albert"
+      type: personal
+      given_name: "Albert"
+      family_name: "Chitandula"
+    affiliations:
+    - name: "Open Energy Transition"

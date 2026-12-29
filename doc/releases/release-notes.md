@@ -16,6 +16,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. Legacy carrier selections, clustering features and plotting settings are migrated with deprecation warnings. Update external result processing and rebuild previously generated networks. [PR #517](https://github.com/open-energy-transition/pypsa-zambia/pull/517), [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
 
+* Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
+
+* Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
+
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).
 
 * Add support for cascading hydropower with explicit reservoir routing, travel-time delays, and local catchment inflows [PR #455](https://github.com/open-energy-transition/pypsa-zambia/pull/455).
@@ -25,6 +29,12 @@ This part of documentation collects descriptive release notes to capture the mai
  [PR #423](https://github.com/open-energy-transition/pypsa-zambia/pull/423)
 
 ### Minor Changes and bug-fixing
+
+* Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
+
+* Bump httpx to 0.29.0 to stop Zenodo 403 errors in CI [PR #527]⁠(https://github.com/open-energy-transition/pypsa-zambia/pull/413)
+
+* Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
 
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
 
@@ -137,6 +147,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 
 ### Minor Changes and bug-fixing
+
+* Automate upload datasets to Zenodo storage[PR #476](https://github.com/open-energy-transition/pypsa-zambia/pull/476)
 
 * Amend missed release notes and update reference objectives [PR #447](https://github.com/open-energy-transition/pypsa-zambia/pull/447)
 
