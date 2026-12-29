@@ -106,6 +106,8 @@ If the above takes longer than 30 min, you might want to try mamba for faster in
    .../pypsa-zambia % mamba env create -f envs/{{your operating system}}64.lock.yaml
    ```
 
+Dependencies are defined in `pixi.toml`. To regenerate `envs/environment.yaml` and the per-OS lock files from it, run `pixi run -e lock update-lock-files`.
+
 Alternatively, you can use [pixi](https://pixi.prefix.dev/latest/) for faster and simpler dependency management (no separate lock files per OS):
 
    ```bash
