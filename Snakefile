@@ -800,7 +800,11 @@ def glofas_matching_inputs():
     ]
 
     if not all(paths):
-        raise ValueError("GloFAS catchment matching requires both input datasets.")
+        raise ValueError(
+            "GloFAS catchment matching requires an upstream area NetCDF "
+            "(upstream_area) and catchment polygons (catchments). "
+            "See the hydro configuration documentation for download instructions."
+        )
 
     catchments = Path(paths[1])
     if catchments.suffix.lower() == ".shp":
@@ -816,6 +820,7 @@ rule build_glofas_profile:
         snapshots=config["snapshots"],
         grid_matching=GLOFAS_GRID_MATCHING,
         bias_correction=GLOFAS_BIAS_CORRECTION,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
@@ -841,6 +846,7 @@ rule build_glofas_potential:
         snapshots=config["snapshots"],
         grid_matching=GLOFAS_GRID_MATCHING,
         bias_correction=GLOFAS_BIAS_CORRECTION,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
@@ -986,6 +992,7 @@ if HYDRO_CASCADE.get("enable", False):
     rule build_hydro_cascade_profile:
         params:
             hydro=config["renewable"]["hydro"],
+            geo_crs=config["crs"]["geo_crs"],
         input:
             powerplants="resources/" + RDIR + "powerplants.csv",
             hydrobasins=config["renewable"]["hydro"]["resource"]["hydrobasins"],
@@ -1457,7 +1464,7 @@ rule prepare_network:
         s_max_pu=config["lines"]["s_max_pu"],
         electricity=config["electricity"],
         co2=config["co2"],
-        interconnectors=config["validation"]["interconnectors"],
+        direct_only=INTERCONNECTOR_CONFIG.get("direct_only", False),
     input:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
         **branch(

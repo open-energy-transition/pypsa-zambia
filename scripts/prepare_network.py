@@ -445,7 +445,7 @@ if __name__ == "__main__":
 
     sanitize_carriers(n, snakemake.config)
     sanitize_locations(n)
-    if snakemake.config["validation"]["interconnectors"]["enable"]:
+    if snakemake.input.power_pool_countries:
         snapshot_years = n.snapshots.year.unique()
         if len(snapshot_years) > 1:
             logger.warning(
@@ -460,27 +460,15 @@ if __name__ == "__main__":
             year=snapshot_year,
         )
 
-        trade_config = snakemake.config["validation"]["interconnectors"]
-        direct_only = trade_config.get("direct_only", False)
-
         country = get_modelled_country(n)
 
         annual, monthly, capacities = load_trade_overrides(
             country=country,
             year=snapshot_year,
-            annual_file=trade_config.get("annual_trade_file") if direct_only else None,
-            monthly_file=(
-                trade_config.get("monthly_trade_profiles")
-                if trade_config.get("seasonal_trade", False)
-                else None
-            ),
-            capacity_file=(
-                trade_config.get("capacity_overrides_file") if direct_only else None
-            ),
+            annual_file=snakemake.input.annual_trade,
+            monthly_file=snakemake.input.monthly_trade,
+            capacity_file=snakemake.input.capacity_overrides,
         )
-
-        if trade_config.get("seasonal_trade", False) and monthly is None:
-            raise ValueError("Seasonal trade requires a monthly trade dataset.")
 
         n = add_interconnectors(
             n,
@@ -488,7 +476,7 @@ if __name__ == "__main__":
             power_pool_links,
             substations,
             distance_crs=snakemake.config["crs"]["distance_crs"],
-            direct_only=direct_only,
+            direct_only=snakemake.params.direct_only,
             capacity_overrides_mw=capacities,
             monthly_trade_profile=monthly,
             trade_overrides_gwh=annual,

@@ -32,9 +32,9 @@ import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger, mock_snakemake
 from add_electricity import load_powerplants
-from build_glofas_profile import extract_glofas_inflow_outflow, resolve_glofas_locations
+from build_glofas_profile import extract_glofas_inflow_outflow
 from glofas_bias_correction import apply_discharge_bias_correction
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import resolve_glofas_locations, resolve_hydraulic_heads
 
 logger = create_logger(__name__)
 
@@ -53,6 +53,7 @@ def extract_inflow_df(
     correction_factors=None,
     multiplier=1.0,
     reservoir_maps=None,
+    geo_crs="EPSG:4326",
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -60,7 +61,9 @@ def extract_inflow_df(
     # TODO Account for the case when there is no hydro generation
     # NB 'technology' contains data on 'Reservoir' and 'Run-Of-River'
     ppl_hydro_df = ppl_df.query("carrier=='hydro'")
-    ppl_hydro_df = resolve_glofas_locations(glofas_xr, ppl_hydro_df, grid_matching)
+    ppl_hydro_df = resolve_glofas_locations(
+        glofas_xr, ppl_hydro_df, grid_matching, geo_crs=geo_crs
+    )
 
     # Hydraulic head may be unknown especially for smaller reservoirs
     hydraulic_heads = resolve_hydraulic_heads(
@@ -157,6 +160,7 @@ if __name__ == "__main__":
         correction_factors=str(snakemake.input.correction_factors) or None,
         reservoir_maps=list(snakemake.input.reservoir_maps),
         multiplier=snakemake.params.multiplier,
+        geo_crs=snakemake.params.geo_crs,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)

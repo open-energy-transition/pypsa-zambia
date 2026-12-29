@@ -99,13 +99,7 @@ def load_interconnector_data(countries_path, links_path, substations_path, year=
 
 def load_trade_dataset(path, country, year, required_columns):
     """Select country-specific and year-specific trade data from a CSV."""
-    data = read_csv_nafix(path)
-
-    required = {"country", "year", *required_columns}
-    missing = required.difference(data.columns)
-
-    if missing:
-        raise ValueError(f"Missing columns in {path}: {sorted(missing)}")
+    data = read_csv_nafix(path, usecols=["country", "year", *required_columns])
 
     return data.loc[
         data["country"].eq(country)
@@ -413,10 +407,10 @@ def add_interconnectors(
             ):
                 raise ValueError("Invalid annual trade volume overrides.")
 
-        if total_exports * 1000 / hours_per_year > total_capacity:
+        if annual_gwh_to_average_mw(total_exports, hours_per_year) > total_capacity:
             raise ValueError("National export demand exceeds direct transfer capacity.")
 
-        if total_imports * 1000 / hours_per_year > total_capacity:
+        if annual_gwh_to_average_mw(total_imports, hours_per_year) > total_capacity:
             raise ValueError(
                 "National import availability exceeds direct transfer capacity."
             )
