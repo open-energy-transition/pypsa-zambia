@@ -73,6 +73,7 @@ renewable:
   solar:
     cutout: cutout-2013-era5-tutorial
   hydro:
+    carriers: [run_of_river, PHS, reservoir]
     cutout: cutout-2013-era5-tutorial
     hydrobasins_level: 4
     hydro_max_hours: "energy_capacity_totals_by_country"

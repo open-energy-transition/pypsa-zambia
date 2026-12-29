@@ -24,8 +24,8 @@ logger = create_logger(__name__)
 DIESEL_PLANT_RENAMES = {"Itezhi tezhi": "Itezhi tezhi oil"}
 
 HYDRO_TECHNOLOGY_TO_CARRIER = {
-    "Reservoir": "hydro",
-    "Run-Of-River": "ror",
+    "Reservoir": "reservoir",
+    "Run-Of-River": "run_of_river",
     "Pumped Storage": "PHS",
 }
 FUELTYPE_TO_CARRIER = {

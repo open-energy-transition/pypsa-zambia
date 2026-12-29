@@ -37,9 +37,9 @@ def rename_techs(label):
         label = "offshore wind dc"
     elif label == "onwind":
         label = "onshore wind"
-    elif label == "ror":
+    elif label == "run_of_river":
         label = "hydroelectricity"
-    elif label == "hydro":
+    elif label == "reservoir":
         label = "hydroelectricity"
     elif label == "PHS":
         label = "hydroelectricity"

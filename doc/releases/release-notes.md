@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. Legacy carrier selections, clustering features and plotting settings are migrated with deprecation warnings. Update external result processing and rebuild previously generated networks. [PR #517](https://github.com/open-energy-transition/pypsa-zambia/pull/517), [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
+
 * Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
 
 * Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
