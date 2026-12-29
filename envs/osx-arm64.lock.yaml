@@ -165,10 +165,12 @@ dependencies:
 - highs=1.16.1=he2592e3_0
 - highspy=1.16.1=np2py313hc66c681_0
 - holoviews=1.23.2=pyhd8ed1ab_0
-- httpcore2=2.18.1=pyh5ded981_0
-- httpx2=2.18.1=pyhdcde35f_0
-- humanfriendly=10.1=pyh604388f_0
-- hvplot=0.13.0=pyhd8ed1ab_0
+- hpack=4.2.0=pyhd8ed1ab_0
+- httpcore=1.0.9=pyh29332c3_0
+- httpx=0.29.0=pyhd8ed1ab_0
+- humanfriendly=10.0=pyh707e725_8
+- hvplot=0.12.2=pyhd8ed1ab_0
+- hyperframe=6.1.0=pyhd8ed1ab_0
 - icu=78.3=py310h579977c_2
 - identify=2.6.20=pyhd8ed1ab_0
 - idna=3.22=pyh5ded981_0
