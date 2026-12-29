@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
     - main
+  schedule:
+  - cron: "0 5 * * TUE"
   workflow_dispatch:
 
 # Cancel any in-progress runs when a new run is triggered
@@ -16,6 +18,7 @@ concurrency:
 
 env:
   BASE_ENV: envs/environment.yaml
+  SNAKEMAKE_STORAGE_CACHED_HTTP_CACHE: .cache
 
 jobs:
   run-tests:
@@ -24,14 +27,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu, macos, windows]
-        include:
-        - os: ubuntu
-          env_file: envs/linux-64.lock.yaml
-        - os: macos
-          env_file: envs/osx-arm64.lock.yaml
-        - os: windows
-          env_file: envs/win-64.lock.yaml
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu", "macos", "windows"]' || '["ubuntu", "windows"]') }}
+
+    env:
+      LOCK_FILE: envs/${{ fromJSON('{"ubuntu":"linux-64","macos":"osx-arm64","windows":"win-64"}')[matrix.os] }}.lock.yaml
 
     defaults:
       run:
@@ -66,14 +65,14 @@ jobs:
         if git diff --name-only origin/main | grep -E '(${{env.BASE_ENV }}|.*lock.yaml)$'; then
           if git diff --name-only origin/main | grep -E '.*lock.yaml'; then
             echo "Lock files changed. Using lock files."
-            echo "env_file=${{ matrix.env_file }}" >> $GITHUB_ENV
+            echo "env_file=${{ env.LOCK_FILE }}" >> $GITHUB_ENV
           else
             echo "Only base env ${{ env.BASE_ENV }} changed. Using it instead of locked envs."
             echo "env_file=${{ env.BASE_ENV }}" >> $GITHUB_ENV
           fi
         else
           echo "Neither base env nor lock files changed. Using lock files."
-          echo "env_file=${{ matrix.env_file }}" >> $GITHUB_ENV
+          echo "env_file=${{ env.LOCK_FILE }}" >> $GITHUB_ENV
         fi
 
     - uses: conda-incubator/setup-miniconda@v4
@@ -95,11 +94,21 @@ jobs:
 
     - name: Update environment
       if: (steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.cache-env.outputs.cache-hit != 'true'
-      run: conda env update -n pypsa-earth -f ${{ matrix.env_file }}
+      run: conda env update -n pypsa-earth -f ${{ env.LOCK_FILE }}
 
     - name: Conda list
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: conda list
+
+    - name: Restore HTTP download cache
+      if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      id: http-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache
+        key: cached-http-${{ hashFiles('Snakefile', 'rules/retrieve.smk', 'configs/**', 'config*.yaml', 'test/*.yaml') }}
+        restore-keys: cached-http-
+        enableCrossOsArchive: true
 
     - name: Run Zambia Dispatch Test
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -108,6 +117,14 @@ jobs:
     - name: Run Upstream Tutorial Test
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       run: snakemake -j 1 solve_all_networks --configfile config.tutorial.yaml test/config.test_upstream.yaml
+
+    - name: Save HTTP download cache
+      if: always() && matrix.os == 'ubuntu' && github.event_name != 'pull_request' && steps.http-cache.outcome == 'success' && steps.http-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .cache
+        key: ${{ steps.http-cache.outputs.cache-primary-key }}
+        enableCrossOsArchive: true
 
    # TODO Uncomment once PR will be merged for GloFAS data retrieval
     # - name: Run GloFAS Integration Test
@@ -142,22 +159,6 @@ jobs:
         #     snakemake --cores all plot_all_summaries
         #     snakemake --cores all make_all_summaries
         #     rm -rf resources/*.nc resources/*.geojson resources/*.h5 networks results
-
-    # Download artifacts
-    - name: Download feature logs
-      if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      uses: actions/download-artifact@v8
-      with:
-        name: results-${{ matrix.os }}
-        # path: ./artifacts  # All artifacts go here, each in their own subfolder
-
-    # TODO Remove after debugging
-    - name: Show downloaded structure
-      if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-      run: |
-        echo "Current working directory: $(pwd)"
-        echo "All files and folders after artifact download:"
-        find . -type f -o -type d | sort
 
     - name: Extract objective
       if: steps.filter.outputs.src == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

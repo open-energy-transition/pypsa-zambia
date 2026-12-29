@@ -173,7 +173,7 @@ databundles:
     category: cutouts
     destination: "cutouts"
     urls:
-      zenodo: https://sandbox.zenodo.org/records/469893/files/bundle_cutouts_tutorial_ZM.zip?download=1
+      zenodo: https://zenodo.org/records/25517519/files/bundle_cutouts_tutorial_ZM.zip?download=1
     output: [cutouts/zm-2013-tutorial-era5.nc]
     disable_by_opt:
       build_cutout: [all]
@@ -311,6 +311,29 @@ databundles:
       direct: "https://web.archive.org/web/20260929232408id_/https://msi.nga.mil/api/publications/download?type=view&key=16920959/SFH00000/UpdatedPub150.csv"
     unzip: false
     output: [data/ports/UpdatedPub150.csv]
+
+  # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
+  bundle_edgar:
+    countries: [Earth]
+    tutorial: false
+    category: co2emissions
+    destination: "data/co2_emissions"
+    urls:
+      direct: "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip"
+    unzip: true
+    output: [data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls]
+
+  # To be removed after tutorial "any" is implemented
+  # Emission dataset for CO2 emissions excluding short-cycle organic carbon from EDGAR v6.0. Source: Crippa, M., Guizzardi, D., Muntean, M., Schaaf, E., Lo Vullo, E., Solazzo, E., Monforti-Ferrario, F., Olivier, J.G.J., Vignati, E. (2023). EDGAR v6.0 Global Air Pollutant Emissions. European Commission, Joint Research Centre (JRC). https://data.jrc.ec.europa.eu/dataset/jrc-edgar-v60
+  bundle_edgar_tutorial:
+    countries: [Earth]
+    tutorial: true
+    category: co2emissions
+    destination: "data/co2_emissions"
+    urls:
+      direct: "https://github.com/pypsa-meets-earth/temporary_storage/raw/refs/heads/main/datasets/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip"
+    unzip: true
+    output: [data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls]
 
   # # data bundle of the data folder for the african continent
   # bundle_landclassification:
@@ -508,7 +531,7 @@ databundles:
     category: cutouts
     destination: "cutouts"
     urls:
-      zenodo: https://sandbox.zenodo.org/records/470328/files/bundle_cutouts_zm_2013.zip?download=1
+      zenodo: https://zenodo.org/records/25517785/files/bundle_cutouts_zm_2013.zip?download=1
       gdrive: https://drive.google.com/file/d/1gTKSQFCCw3BK3AIuRL0AQKTU9airIxW8/view?usp=drive_link
     output: [cutouts/cutout-2013-era5.nc]
     disable_by_opt:

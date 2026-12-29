@@ -31,6 +31,10 @@ from retrieve_databundle_light import (
 )
 from scripts.utility_custom_features import load_mining_data, build_mining_raster
 
+from snakemake.utils import min_version
+
+min_version("8.26.0")
+
 copy_default_files()
 
 EXPAND_HYDRO = False
@@ -44,10 +48,6 @@ configfile: "configs/data_management.yaml"
 configfile: "configs/powerplantmatching_config.yaml"
 configfile: "configs/zambia_configs/config.zm.default.yaml"
 configfile: "config_current_scenario.yaml"
-
-
-storage:
-    provider="http",
 
 
 check_config_version(config=config)
@@ -114,16 +114,19 @@ def ensure_https(url):
     return "https://" + url
 
 
-storage cached_http:
+storage:
     provider="cached-http",
+    cache=".cache",  # Sets local location for cache, required for CI caching
+    max_concurrent_downloads=3,  # Download max 3 files at once
 
 
 def http_storage(url, **kwargs):
-    """Select the appropriate HTTP storage provider."""
+    """Select the appropriate HTTP storage provider.
+
+    This can be removed once snakemake-plugin-storage-cached-http v0.4 is released
+    """
     url = ensure_https(url)
-    if url.split("/")[2].lower() in {"zenodo.org", "sandbox.zenodo.org"}:
-        return storage.cached_http(url, **kwargs)
-    return storage.http(url, **kwargs)
+    return storage(url, **kwargs)
 
 
 include: "rules/retrieve.smk"
@@ -656,7 +659,7 @@ if config["enable"].get("retrieve_cost_data", True):
         params:
             version=config["costs"]["technology_data_version"],
         input:
-            storage.http(
+            storage(
                 f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/outputs/{cost_directory}"
                 + "costs_{planning_horizons}.csv",
                 keep_local=True,
@@ -744,13 +747,48 @@ def inputs_hydro(w):
         return {}
 
 
+GLOFAS_GRID_MATCHING = (
+    config["renewable"]["hydro"].get("glofas", {}).get("grid_matching", {})
+)
+
+
+def glofas_matching_inputs():
+    from pathlib import Path
+
+    if GLOFAS_GRID_MATCHING.get("method", "nearest") == "nearest":
+        return []
+
+    paths = [
+        GLOFAS_GRID_MATCHING.get("upstream_area"),
+        GLOFAS_GRID_MATCHING.get("catchments"),
+    ]
+
+    if not all(paths):
+        raise ValueError(
+            "GloFAS catchment matching requires an upstream area NetCDF "
+            "(upstream_area) and catchment polygons (catchments). "
+            "See the hydro configuration documentation for download instructions."
+        )
+
+    catchments = Path(paths[1])
+    if catchments.suffix.lower() == ".shp":
+        paths.extend(
+            str(catchments.with_suffix(ext)) for ext in [".dbf", ".shx", ".prj"]
+        )
+
+    return paths
+
+
 rule build_glofas_profile:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         powerplants="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         profile="resources/" + RDIR + "renewable_profiles/profile_hydro_glofas.nc",
     log:
@@ -767,10 +805,13 @@ rule build_glofas_profile:
 rule build_glofas_potential:
     params:
         snapshots=config["snapshots"],
+        grid_matching=GLOFAS_GRID_MATCHING,
+        geo_crs=config["crs"]["geo_crs"],
         multiplier=config["renewable"]["hydro"].get("multiplier", 1),
     input:
         hydro_sites="resources/" + RDIR + "powerplants.csv",
         glofas="cutouts/" + config["atlite"].get("hydro"),
+        matching=lambda wildcards: glofas_matching_inputs(),
     output:
         potential="resources/" + RDIR + "potential_hydro_glofas.nc",
         # potential="data/hydro_profiles/glofas_potential.nc",
@@ -909,10 +950,16 @@ if HYDRO_CASCADE.get("enable", False):
     rule build_hydro_cascade_profile:
         params:
             hydro=config["renewable"]["hydro"],
+            geo_crs=config["crs"]["geo_crs"],
         input:
             powerplants="resources/" + RDIR + "powerplants.csv",
             hydrobasins=config["renewable"]["hydro"]["resource"]["hydrobasins"],
             topology=HYDRO_CASCADE_TOPOLOGY,
+            matching=lambda wildcards: (
+                glofas_matching_inputs()
+                if config["renewable"]["hydro"].get("source", "era5") == "custom"
+                else []
+            ),
             cutout=(
                 "cutouts/" + config["atlite"].get("hydro")
                 if config["renewable"]["hydro"].get("source", "era5") == "custom"
@@ -1311,22 +1358,6 @@ rule add_extra_components:
 
 if config["co2"]["automatic_emission"]["enable"]:
 
-    rule retrieve_emissions:
-        input:
-            storage.http(
-                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v60_GHG/CO2_excl_short-cycle_org_C/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-                keep_local=True,
-            ),
-        output:
-            edgar_folder=directory("data/co2_emissions/"),
-            edgar_zip="data/co2_emissions/v60_GHG_CO2_excl_short-cycle_org_C_1970_2018.zip",
-            edgar_xlsx="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
-        log:
-            "logs/" + RDIR + "retrieve_emissions.log",
-        run:
-            move(input[0], output.edgar_zip)
-            unpack_archive(output.edgar_zip, extract_dir=output.edgar_folder)
-
     rule build_co2_emissions:
         input:
             edgar="data/co2_emissions/v60_CO2_excl_short-cycle_org_C_1970_2018.xls",
@@ -1342,6 +1373,22 @@ if config["co2"]["automatic_emission"]["enable"]:
             "scripts/build_co2_emissions.py"
 
 
+INTERCONNECTOR_CONFIG = config["validation"]["interconnectors"]
+
+
+def interconnector_input(key, enabled=True, required=False):
+    """Return configured interconnector inputs only when needed."""
+    if not INTERCONNECTOR_CONFIG.get("enable", False) or not enabled:
+        return []
+
+    path = INTERCONNECTOR_CONFIG.get(key)
+
+    if required and not path:
+        raise ValueError(f"Missing interconnector configuration: {key}")
+
+    return path or []
+
+
 rule prepare_network:
     params:
         links=config["links"],
@@ -1349,6 +1396,7 @@ rule prepare_network:
         s_max_pu=config["lines"]["s_max_pu"],
         electricity=config["electricity"],
         co2=config["co2"],
+        direct_only=INTERCONNECTOR_CONFIG.get("direct_only", False),
     input:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec.nc",
         **branch(
@@ -1356,9 +1404,28 @@ rule prepare_network:
             {"emissions": "resources/" + RDIR + "co2_emissions_elec_and_heat.csv"},
         ),
         tech_costs="resources/" + RDIR + f"costs_{config['costs']['year']}_elec.csv",
-        power_pool_countries="data/sapp_countries.csv",
-        power_pool_links="data/sapp_links.csv",
-        substations="data/zm_substations.csv",
+        power_pool_countries=lambda wildcards: interconnector_input(
+            "countries_file", required=True
+        ),
+        power_pool_links=lambda wildcards: interconnector_input(
+            "links_file", required=True
+        ),
+        substations=lambda wildcards: interconnector_input(
+            "substations_file", required=True
+        ),
+        annual_trade=lambda wildcards: interconnector_input(
+            "annual_trade_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
+        monthly_trade=lambda wildcards: interconnector_input(
+            "monthly_trade_profiles",
+            enabled=INTERCONNECTOR_CONFIG.get("seasonal_trade", False),
+            required=True,
+        ),
+        capacity_overrides=lambda wildcards: interconnector_input(
+            "capacity_overrides_file",
+            enabled=INTERCONNECTOR_CONFIG.get("direct_only", False),
+        ),
     output:
         "networks/" + RDIR + "elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc",
     log:
@@ -1619,7 +1686,7 @@ rule prepare_transport_data_input:
 
 rule retrieve_potash_data:
     input:
-        potash_zip=storage.http(
+        potash_zip=storage(
             "https://pubs.usgs.gov/sir/2010/5090/s/PotashGIS.zip",
             keep_local=True,
         ),
