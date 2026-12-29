@@ -28,7 +28,9 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Speed up the Zambia CI by caching cached-http downloads across runs and operating systems, and drop the racy artifact re-download step from `test_zambia.yml` [PR #524](https://github.com/open-energy-transition/pypsa-zambia/pull/524).
 
-* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
+* Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
+
+* Bump httpx to 0.29.0 to stop Zenodo 403 errors in CI [PR #527]⁠(https://github.com/open-energy-transition/pypsa-zambia/pull/413)
 
 * Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
 
@@ -58,6 +60,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Update DemandCast to version 2.0.0, covering 2000–2025 with improved accuracy; `demcast` load values change by about +4% on average per country [PR #2121](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2121)
 
 ### Minor Changes and bug-fixing from upstream
+
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
 * Fix argument types for iterative transmission expansion [PR #2082](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2082)
 
