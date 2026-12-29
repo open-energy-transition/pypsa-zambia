@@ -173,7 +173,7 @@ databundles:
     category: cutouts
     destination: "cutouts"
     urls:
-      zenodo: https://sandbox.zenodo.org/records/469893/files/bundle_cutouts_tutorial_ZM.zip?download=1
+      zenodo: https://zenodo.org/records/25517519/files/bundle_cutouts_tutorial_ZM.zip?download=1
     output: [cutouts/zm-2013-tutorial-era5.nc]
     disable_by_opt:
       build_cutout: [all]
@@ -508,7 +508,7 @@ databundles:
     category: cutouts
     destination: "cutouts"
     urls:
-      zenodo: https://sandbox.zenodo.org/records/470328/files/bundle_cutouts_zm_2013.zip?download=1
+      zenodo: https://zenodo.org/records/25517785/files/bundle_cutouts_zm_2013.zip?download=1
       gdrive: https://drive.google.com/file/d/1gTKSQFCCw3BK3AIuRL0AQKTU9airIxW8/view?usp=drive_link
     output: [cutouts/cutout-2013-era5.nc]
     disable_by_opt:
