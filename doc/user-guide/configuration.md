@@ -706,8 +706,8 @@ PyPSA-Earth's default approach uses ERA5 weather reanalysis processed by
 [Atlite](https://github.com/PyPSA/atlite/) to derive runoff-based inflow
 estimates. Use of ERA5 as a data source is also inherited in PyPSA-Zambia as well. However, PyPSA-Zambia also provides an alternative: inflow profiles built directly
 from [GloFAS](https://global-flood.emergency.copernicus.eu/) river discharge
-data, which measures actual river flow at the coordinates of each hydro plant
-rather than estimating it from atmospheric variables.
+reanalysis, which provides simulated river discharge at the grid cells associated
+with each hydro plant rather than deriving inflows from atlite runoff.
 
 The approach is controlled by a single config key in the `renewable.hydro` block:
 
@@ -734,6 +734,13 @@ databundle entry in `configs/zambia_configs/config.zm.validation_dispatch.yaml`:
     version: v1.0
     year: 2013   # adjust to match the weather year in use
 ```
+
+The existing pre-built GloFAS 4 cutout remains the default. To download
+either GloFAS 4 or GloFAS 5 directly from the Early Warning Data Store (EWDS),
+set `renewable.hydro.glofas.retrieval: ewds` and select
+`renewable.hydro.glofas.version: "4.0"` or `"5.0"`.
+See the [GloFAS version comparison and reservoir-aware extraction guide](glofas_reservoir_aware.md#selecting-the-glofas-reanalysis-version)
+for configuration, data sources and the 2023 Zambia comparison.
 
 ### Automatic cascade topology detection
 
