@@ -144,7 +144,7 @@ if config["enable"].get("retrieve_cost_data", True):
         params:
             version=config["costs"]["technology_data_version"],
         input:
-            storage.http(
+            storage(
                 f"https://raw.githubusercontent.com/PyPSA/technology-data/{config['costs']['technology_data_version']}/outputs/{cost_directory}"
                 + "costs_{planning_horizons}.csv",
                 keep_local=True,
@@ -161,7 +161,7 @@ if config["enable"].get("retrieve_cost_data", True):
 
 rule retrieve_potash_data:
     input:
-        potash_zip=storage.http(
+        potash_zip=storage(
             "https://pubs.usgs.gov/sir/2010/5090/s/PotashGIS.zip",
             keep_local=True,
         ),

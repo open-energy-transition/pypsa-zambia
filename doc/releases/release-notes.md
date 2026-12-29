@@ -26,6 +26,14 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
+* Speed up the Zambia CI by caching cached-http downloads across runs and operating systems, and drop the racy artifact re-download step from `test_zambia.yml` [PR #524](https://github.com/open-energy-transition/pypsa-zambia/pull/524).
+
+* Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
+
+* Bump httpx to 0.29.0 to stop Zenodo 403 errors in CI [PR #527](https://github.com/open-energy-transition/pypsa-zambia/pull/527)
+
+* Update maintenance strategy enhancing recommendations on merging the upstream [PR #413](https://github.com/open-energy-transition/pypsa-zambia/pull/413).
+
 * Preserve delayed hydraulic transfers across cyclic simulation boundaries [PR #494](https://github.com/open-energy-transition/pypsa-zambia/pull/494).
 
 * Support effective hydraulic heads independently of structural dam heights [PR #493](https://github.com/open-energy-transition/pypsa-zambia/pull/493).
@@ -199,6 +207,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 
 ### Minor Changes and bug-fixing
+
+* Automate upload datasets to Zenodo storage[PR #476](https://github.com/open-energy-transition/pypsa-zambia/pull/476)
 
 * Amend missed release notes and update reference objectives [PR #447](https://github.com/open-energy-transition/pypsa-zambia/pull/447)
 
