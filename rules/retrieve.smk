@@ -80,8 +80,7 @@ if (HYDROBASINS_DATASET := dataset_version("hydrobasins", config))["source"] in 
             "Retrieving hydrobasins dataset for {wildcards.suffix}"
         input:
             hydro_zip=http_storage(
-                f"{HYDROBASINS_DATASET['url']}"
-                + "/hybas_{suffix}_lev01-12_v1c.zip",
+                f"{HYDROBASINS_DATASET['url']}" + "/hybas_{suffix}_lev01-12_v1c.zip",
                 keep_local=True,
             ),
         output:

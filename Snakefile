@@ -49,6 +49,7 @@ configfile: "configs/powerplantmatching_config.yaml"
 configfile: "configs/zambia_configs/config.zm.default.yaml"
 configfile: "config_current_scenario.yaml"
 
+
 check_config_version(config=config)
 
 config = migrate_config(config)
@@ -111,11 +112,13 @@ def ensure_https(url):
     if url.startswith(("https://", "http://")):
         return url
     return "https://" + url
-  
+
+
 storage:
     provider="cached-http",
     cache=".cache",  # Sets local location for cache, required for CI caching
     max_concurrent_downloads=3,  # Download max 3 files at once
+
 
 def http_storage(url, **kwargs):
     """Select the appropriate HTTP storage provider.

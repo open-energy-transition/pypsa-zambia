@@ -43,6 +43,7 @@ CLAUDE.md
 bak
 benchmarks/
 backup*
+.claude
 cutouts/
 data/*
 dask-worker-space/
