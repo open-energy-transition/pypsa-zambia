@@ -32,7 +32,11 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 from _helpers import configure_logging, create_logger
-from hydro_utils import resolve_hydraulic_heads
+from hydro_utils import (
+    match_glofas_grid_cells,
+    resolve_glofas_locations,
+    resolve_hydraulic_heads,
+)
 
 logger = create_logger(__name__)
 
@@ -43,8 +47,28 @@ DEFAULT_DAMHEIGHT_M = 5.0  # default reservoir water height
 def extract_glofas_discharge(
     glofas: xr.Dataset,
     powerplants: pd.DataFrame,
+    *,
+    upstream_area_km2: xr.DataArray | None = None,
+    catchment_areas_km2: pd.Series | None = None,
+    search_radius_km: float = 15.0,
+    area_tolerance: float = 0.20,
+    on_unmatched: str = "nearest",
 ) -> pd.DataFrame:
     """Extract routed GloFAS discharge [m3/s] at hydropower plant locations."""
+    if (upstream_area_km2 is None) != (catchment_areas_km2 is None):
+        raise ValueError("Both catchment area inputs must be provided.")
+
+    if upstream_area_km2 is not None:
+        powerplants = match_glofas_grid_cells(
+            glofas,
+            powerplants,
+            upstream_area_km2,
+            catchment_areas_km2,
+            search_radius_km=search_radius_km,
+            area_tolerance=area_tolerance,
+            on_unmatched=on_unmatched,
+        )
+
     if "dis24" not in glofas:
         raise ValueError("GloFAS dataset must contain variable 'dis24'.")
 
@@ -216,6 +240,8 @@ def extract_inflow_df(
     ppl_df: pd.DataFrame,
     glofas_xr: xr.Dataset,
     inflow_scaling: float,
+    grid_matching=None,
+    geo_crs="EPSG:4326",
 ) -> pd.DataFrame:
     """
     Extract inflow for locations of hydropowerplants
@@ -230,7 +256,10 @@ def extract_inflow_df(
         default=DEFAULT_DAMHEIGHT_M,
     )
 
-    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, ppl_hydro_df)
+    locations = resolve_glofas_locations(
+        glofas_xr, ppl_hydro_df, grid_matching, geo_crs=geo_crs
+    )
+    ppl_hydro_inflow_df = extract_glofas_discharge(glofas_xr, locations)
 
     # Allocate shared discharge before converting it to energy units.
     ppl_hydro_inflow_df = allocate_shared_hydraulic_inflow(
@@ -285,6 +314,8 @@ if __name__ == "__main__":
         ppl_df=ppls,
         glofas_xr=glofas_xr,
         inflow_scaling=inflow_scaling,
+        grid_matching=snakemake.params.grid_matching,
+        geo_crs=snakemake.params.geo_crs,
     )
 
     inflow_xr = transform_to_xr(inflow_ppl_df)
