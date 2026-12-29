@@ -466,6 +466,7 @@ renewable:
     multiplier: 1.1 # multiplier applied after the normalization of the hydro production; default 1.0
     hydro_min_inflow_pu: 1.0 # [hour] A threshold of energy to power ratio to classify hydro powerplants as reservoirs in case type is missed
     glofas:
+      reservoir_aware: false # Extract reservoir inflow using drainage directions
       grid_matching:
         method: nearest # nearest or catchment_area
         upstream_area:      # GloFAS upstream area NetCDF, in m2
