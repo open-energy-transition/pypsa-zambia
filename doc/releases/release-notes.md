@@ -63,6 +63,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes from upstream
 
+* Fix load shedding cost conversion for non-EUR currencies [PR #2155](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2155)
+
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
 * Modularize Snakemake rules [PR #2028](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2028)
