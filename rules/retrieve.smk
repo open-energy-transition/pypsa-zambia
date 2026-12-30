@@ -79,7 +79,7 @@ if (HYDROBASINS_DATASET := dataset_version("hydrobasins", config))["source"] in 
         message:
             "Retrieving hydrobasins dataset for {wildcards.suffix}"
         input:
-            hydro_zip=storage.http(
+            hydro_zip=storage(
                 f"https://{HYDROBASINS_DATASET['url'].removeprefix('https://').removeprefix('http://')}"
                 + "/hybas_{suffix}_lev01-12_v1c.zip",
                 keep_local=True,
@@ -173,7 +173,7 @@ if (IRENA_DATASET := dataset_version("irena", config))["source"] in ["primary"]:
         message:
             "Retrieving IRENA energy statistics dataset"
         input:
-            irena_xlsx=storage.http(ensure_https(IRENA_DATASET["url"]), keep_local=True),
+            irena_xlsx=storage(ensure_https(IRENA_DATASET["url"]), keep_local=True),
         output:
             irena_xlsx_local=f"data/IRENA_Statistics_Extract_2025H2.xlsx",
         run:
@@ -189,7 +189,7 @@ if (LANDCOVER_DATASET := dataset_version("landcover", config))["source"] in ["pr
         message:
             "Retrieving landcover dataset"
         input:
-            landcover_zip=storage.http(
+            landcover_zip=storage(
                 ensure_https(LANDCOVER_DATASET["url"]), keep_local=True
             ),
         output:
@@ -235,7 +235,7 @@ _custom_ppl_url = (
 
 rule download_custom_powerplants:
     input:
-        url=storage.cached_http(
+        url=storage(
             ensure_https(_custom_ppl_url),
             keep_local=True,
         ),
@@ -249,15 +249,15 @@ rule download_custom_powerplants:
 
 rule download_interconnection_data:
     input:
-        substations=storage.cached_http(
+        substations=storage(
             "https://zenodo.org/records/25496304/files/zm_substations.csv",
             keep_local=True,
         ),
-        links=storage.cached_http(
+        links=storage(
             "https://zenodo.org/records/25496304/files/sapp_links.csv",
             keep_local=True,
         ),
-        countries=storage.cached_http(
+        countries=storage(
             "https://zenodo.org/records/25238408/files/sapp_countries.csv",
             keep_local=True,
         ),
@@ -278,7 +278,7 @@ rule download_interconnection_data:
 #
 # rule download_line_types:
 #     input:
-#         url=storage.http(
+#         url=storage(
 #             "https://sandbox.zenodo.org/records/473405/files/pypsa_line_types%20%281%29.csv",
 #             keep_local=True,
 #         ),
@@ -292,11 +292,11 @@ rule download_interconnection_data:
 #
 rule retrieve_mining_data:
     input:
-        provincial_demand=storage.cached_http(
+        provincial_demand=storage(
             "https://zenodo.org/records/25496318/files/zambia_provincial_mining_demand.csv",
             keep_local=True,
         ),
-        mining_polygons=storage.cached_http(
+        mining_polygons=storage(
             "https://zenodo.org/records/25496318/files/zambia_pangaea_mining_polygons.csv",
             keep_local=True,
         ),
@@ -315,7 +315,7 @@ rule retrieve_mining_data:
 
 rule retrieve_ipp_generation:
     input:
-        url=storage.cached_http(
+        url=storage(
             "https://zenodo.org/records/25238357/files/Electricity%20generation%20from%20independent%20power%20producers%20%28GWh%29%202013-2025.csv",
             keep_local=True,
         ),
@@ -332,7 +332,7 @@ rule retrieve_ipp_generation:
 
 rule retrieve_zesco_diesel_generation:
     input:
-        url=storage.cached_http(
+        url=storage(
             "https://zenodo.org/records/25238348/files/generation-from-diesel-plants.csv",
             keep_local=True,
         ),
@@ -349,7 +349,7 @@ rule retrieve_zesco_diesel_generation:
 
 rule retrieve_zesco_large_hydro_generation:
     input:
-        url=storage.cached_http(
+        url=storage(
             "https://zenodo.org/records/25238367/files/generation-from-large-hydro-power.csv",
             keep_local=True,
         ),
@@ -366,7 +366,7 @@ rule retrieve_zesco_large_hydro_generation:
 
 rule retrieve_zesco_mini_hydro_generation:
     input:
-        url=storage.cached_http(
+        url=storage(
             "https://zenodo.org/records/25238387/files/generation-from-mini-hydro-power.csv",
             keep_local=True,
         ),
@@ -447,7 +447,7 @@ if (ZM_BIOMASS := dataset_version("zm-biomass", config))["source"] in [
 
     rule download_biomass_data:
         input:
-            url=storage.cached_http(
+            url=storage(
                 "https://zenodo.org/records/25496338/files/biomass.geojson",
                 keep_local=True,
             ),

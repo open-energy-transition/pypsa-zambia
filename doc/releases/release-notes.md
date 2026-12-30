@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Establish a common ModelBlocks integration convention using native Snakemake modules, release-pinned configurations and module-specific adapters. [PR #518](https://github.com/open-energy-transition/pypsa-zambia/pull/518).
+
 * Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. Legacy carrier selections, clustering features and plotting settings are migrated with deprecation warnings. Update external result processing and rebuild previously generated networks. [PR #517](https://github.com/open-energy-transition/pypsa-zambia/pull/517), [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
 
 * Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
@@ -27,6 +29,10 @@ This part of documentation collects descriptive release notes to capture the mai
  [PR #423](https://github.com/open-energy-transition/pypsa-zambia/pull/423)
 
 ### Minor Changes and bug-fixing
+
+* Use a common hydraulic power conversion with standard gravity (9.80665 m/s²) and water density at 20 °C (998.2 kg/m³) for GloFAS profiles, potential and cascade inflows [PR #512](https://github.com/open-energy-transition/pypsa-zambia/pull/512).
+
+* Speed up the Zambia CI by caching cached-http downloads across runs and operating systems, and drop the racy artifact re-download step from `test_zambia.yml` [PR #524](https://github.com/open-energy-transition/pypsa-zambia/pull/524).
 
 * Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
 
@@ -60,6 +66,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Update DemandCast to version 2.0.0, covering 2000–2025 with improved accuracy; `demcast` load values change by about +4% on average per country [PR #2121](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2121)
 
 ### Minor Changes and bug-fixing from upstream
+
+* Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
 * Fix argument types for iterative transmission expansion [PR #2082](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2082)
 

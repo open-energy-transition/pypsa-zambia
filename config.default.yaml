@@ -48,6 +48,8 @@ snapshots:
   end: "2014-01-01"
   inclusive: "left" # end is not inclusive
 
+modules: {} # External workflow modules, configured per module
+
 results_dir: results/ # solved networks and sector postprocessing (RESDIR in Snakefile)
 summary_dir: results/ # summaries, plots, and copied configs (SDIR in Snakefile)
 
