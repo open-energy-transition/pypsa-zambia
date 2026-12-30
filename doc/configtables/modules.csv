@@ -5,6 +5,6 @@ hydropower,--,dict,ModelBlocks hydropower module selection.
 -- repository,--,str,GitHub repository in owner/name format.
 -- commit,--,str,Exact commit SHA as an alternative to a release version.
 -- scenario,--,str,Native module scenario to consume.
--- hydraulic_parameters,--,path,Optional reviewed hydraulic parameter CSV replacing the generated model-inventory assumptions.
+-- hydraulic_parameters,--,path,Optional reviewed hydraulic parameter Parquet replacing the generated model-inventory assumptions.
 -- routing_case,--,str,Module routing case such as zero_lag or velocity_1_m_s.
 -- cyclic_delay,--,bool,Wrap delayed releases across simulation boundaries. False assumes no pre-horizon water in transit.

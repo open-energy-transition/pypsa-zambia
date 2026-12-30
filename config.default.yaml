@@ -54,9 +54,9 @@ modules:
     version:      # Set to a release providing the cascade interface
     # TODO: Once an official release includes cascading, remove repository and commit; pin version only.
     repository: open-energy-transition/module_hydropower
-    commit: ca2a619aaf71ed9ee22bd5d606240cab47a55ab3 # Temporary development reference
+    commit: 1a6a89bddd3d8ba7d61d2a2d56518b77123f834e # Temporary development reference
     scenario: historical
-    hydraulic_parameters:      # Optional reviewed hydraulic parameter CSV
+    hydraulic_parameters:      # Optional reviewed hydraulic parameter Parquet
     routing_case: zero_lag
     cyclic_delay: false
 

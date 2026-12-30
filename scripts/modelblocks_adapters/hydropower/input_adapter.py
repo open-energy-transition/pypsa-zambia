@@ -92,5 +92,5 @@ if __name__ == "__main__":
         snakemake.input.shapes,
     )
     inventory.to_parquet(snakemake.output.inventory)
-    parameters.to_csv(snakemake.output.parameters, index=False)
+    parameters.to_parquet(snakemake.output.parameters, index=False)
     regions.to_parquet(snakemake.output.shapes)

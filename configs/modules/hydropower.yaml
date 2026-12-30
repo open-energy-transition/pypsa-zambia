@@ -15,18 +15,17 @@ scenarios:
         buffer_radius: 1000
         max_outside: 50
         max_dropped: 0
-    hydraulic_attributes:
+    hydraulic:
       use_user_parameters: true
-    cascading:
-      topology_method: glofas_ldd
+    inflow:
+      source: glofas
+      cascade: true
       river_snapping:
         method: catchment_area
         search_radius_km: 15.0
         area_tolerance: 0.20
         min_country_coverage: 0.90
         on_unmatched: nearest
-      reservoir_aware_diagnostic: true
+      reservoir_aware: true
       diagnostic_velocities_m_s: [0.5, 1, 2]
       bias_correction: none
-    inflow:
-      source: glofas

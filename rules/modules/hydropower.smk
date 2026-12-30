@@ -50,7 +50,7 @@ rule prepare_modelblocks_hydro:
         shapes=f"resources/{RDIR}shapes/country_shapes.geojson",
     output:
         inventory=f"{HYDRO_INPUT}/powerplants.parquet",
-        parameters=f"{HYDRO_INPUT}/hydraulic_parameters.csv",
+        parameters=f"{HYDRO_INPUT}/hydraulic_parameters.parquet",
         shapes=f"{HYDRO_INPUT}/shapes.parquet",
     params:
         fill_values=config["costs"]["fill_values"],
@@ -66,7 +66,7 @@ module hydropower:
         powerplants=f"{HYDRO_INPUT}/powerplants.parquet",
         shapes=f"{HYDRO_INPUT}/shapes.parquet",
         hydraulic_parameters_user=HYDRO_MODULE.get("hydraulic_parameters")
-        or f"{HYDRO_INPUT}/hydraulic_parameters.csv",
+        or f"{HYDRO_INPUT}/hydraulic_parameters.parquet",
         cascade_resources=f"{HYDRO_OUTPUT}/cascade_resources.parquet",
         cascade_turbines=f"{HYDRO_OUTPUT}/cascade_turbines.parquet",
         cascade_transfers=f"{HYDRO_OUTPUT}/cascade_transfers.parquet",
