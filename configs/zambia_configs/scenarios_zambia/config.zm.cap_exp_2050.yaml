@@ -16,5 +16,5 @@ electricity:
 load_options:
   scale: 4.76  # IRP Table 3 2050 demand 75,750 GWh / DemandCast base 15,909 GWh
 
-costs:
-  year: 2050
+scenario:
+  planning_horizons: [2050]

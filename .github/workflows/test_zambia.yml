@@ -106,7 +106,7 @@ jobs:
       uses: actions/cache/restore@v6
       with:
         path: .cache
-        key: cached-http-${{ hashFiles('Snakefile', 'rules/retrieve.smk', 'configs/**', 'config*.yaml', 'test/*.yaml') }}
+        key: cached-http-${{ hashFiles('Snakefile', 'rules/retrieve.smk', 'rules/retrieve_zambia.smk', 'configs/**', 'config*.yaml', 'test/*.yaml') }}
         restore-keys: cached-http-
         enableCrossOsArchive: true
 

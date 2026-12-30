@@ -9,6 +9,7 @@ run:
   base_config: config.zm.tutorial.yaml  # base for run_all_scenarios
 
 scenario:
+  planning_horizons: [2025]
   simpl: [""]
   ll: ["v1.0"]
   clusters: [10]
@@ -63,8 +64,6 @@ lines:
   s_nom_max: .inf
   s_nom_max_min: -.inf
 
-costs:
-  year: 2025
 
 cluster_options:
   simplify_network:

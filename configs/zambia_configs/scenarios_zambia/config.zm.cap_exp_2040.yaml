@@ -16,5 +16,5 @@ electricity:
 load_options:
   scale: 3.75  # IRP Table 3 2040 demand 59,674 GWh / DemandCast base 15,909 GWh
 
-costs:
-  year: 2040
+scenario:
+  planning_horizons: [2040]
