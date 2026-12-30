@@ -8,8 +8,7 @@ import numpy as np
 import pandas as pd
 from _helpers import read_csv_nafix, two_2_three_digits_country
 from add_electricity import load_powerplants
-from hydro_utils import resolve_hydraulic_heads
-from scipy.constants import g
+from hydro_utils import HYDRAULIC_POWER_MW_S_M4, resolve_hydraulic_heads
 
 TECHNOLOGY = {"Reservoir": "reservoir", "Run-Of-River": "run_of_river"}
 
@@ -60,7 +59,8 @@ def prepare_inputs(powerplants, costs, fill_values, shapes):
     # observed active reservoir volume. Never infer a common volume by summing
     # member estimates for an explicitly shared reservoir.
     shared = plants.hydraulic_resource_id.fillna("").astype(str).str.strip().ne("")
-    volume = (plants.p_nom * plants.max_hours / (1000 * g * heads / 3.6e9)).where(
+    gross_mwh_per_m3 = HYDRAULIC_POWER_MW_S_M4 * heads / 3600
+    volume = (plants.p_nom * plants.max_hours / gross_mwh_per_m3).where(
         reservoir & ~shared & plants.max_hours.gt(0)
     )
     parameters = pd.DataFrame(
