@@ -8,6 +8,7 @@ run:
   shared_cutouts: true # true: cutouts/ shared across runs; false: cutouts/{name}/ per run
 
 scenario:
+  planning_horizons: [2025]
   simpl: ['']
   ll: [v1.0]
   clusters: ['10']
@@ -119,7 +120,6 @@ renewable:
 
 # ------------------- Costs & emissions -------------------
 costs:
-  year: 2025
   investment: # EUR/MW — IRP Table 5 (Zambia 2023), converted at 0.7532 EUR/USD
     hydro: 2862160       # 3.800 mUSD/MW — Hydro Storage
     ror: 965602          # 1.282 mUSD/MW — Hydro Run-of-River
