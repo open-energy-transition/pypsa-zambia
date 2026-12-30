@@ -21,7 +21,6 @@ This part of documentation collects descriptive release notes to capture the mai
 # PyPSA-Zambia v0.6
 
 ### New Features and Major Changes
-* Add country-specific base voltages. `electricity.base_voltage` must now be a mapping with a `default` value and optional country overrides; a single number raises an error [PR #435](https://github.com/open-energy-transition/pypsa-zambia/pull/435).
 
 * Automate upload datasets to Zenodo storage[PR #476](https://github.com/open-energy-transition/pypsa-zambia/pull/476)
 
@@ -32,6 +31,8 @@ This part of documentation collects descriptive release notes to capture the mai
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).
 
 * Add support for cascading hydropower with explicit reservoir routing, travel-time delays, and local catchment inflows [PR #455](https://github.com/open-energy-transition/pypsa-zambia/pull/455).
+
+* Add country-specific base voltages. `electricity.base_voltage` must now be a mapping with a `default` value and optional country overrides; a single number raises an error [PR #435](https://github.com/open-energy-transition/pypsa-zambia/pull/435).
 
 ### Minor Changes and bug-fixing
 
