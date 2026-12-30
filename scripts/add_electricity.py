@@ -933,6 +933,7 @@ def attach_hydro(
     hydro_min_inflow_pu: float = 1.0,
     cascade_plant_ids: set[str] | None = None,
     disaggregate_flag: bool = False,
+    modelblocks: bool = False,
 ) -> None:
     """
     Add existing hydro powerplants to the network as Hydro Storage units, Run-Of-River generators, and Pumped Hydro storage units.
@@ -984,7 +985,7 @@ def attach_hydro(
     }
     ppl["carrier"] = ppl["technology"].map(tech_to_carrier)
 
-    # Reservoirs with a stable plant_id are kept individual so that they can
+    # Cascade plants with a stable plant_id are kept individual so that they can
     # later be converted to explicit cascade components after clustering.
     if "plant_id" in ppl.columns:
         plant_ids = ppl["plant_id"].fillna("").astype(str).str.strip()
@@ -1007,10 +1008,11 @@ def attach_hydro(
     # plant_id acts as the cascade marker in downstream workflow steps.
     ppl.loc[~cascade_mask, "plant_id"] = ""
 
-    invalid_cascade = ppl.loc[cascade_mask & ppl["carrier"].ne("reservoir")]
+    cascade_carriers = ["reservoir", "run_of_river"] if modelblocks else ["reservoir"]
+    invalid_cascade = ppl.loc[cascade_mask & ~ppl["carrier"].isin(cascade_carriers)]
     if not invalid_cascade.empty:
         raise ValueError(
-            "plant_id is currently supported only for reservoir hydro plants. "
+            "Cascade plant_id refers to an unsupported hydro technology. "
             f"Invalid plants: {', '.join(invalid_cascade.index.astype(str))}"
         )
 
@@ -1101,7 +1103,7 @@ def attach_hydro(
         inflow_agg = pd.DataFrame(index=inflow_t.index)
 
     cascade_hydro = available_ppl[
-        available_cascade_mask & available_ppl["carrier"].eq("reservoir")
+        available_cascade_mask & available_ppl["carrier"].isin(cascade_carriers)
     ].copy()
 
     if not cascade_hydro.empty:
@@ -1111,21 +1113,31 @@ def attach_hydro(
         ).fillna(np.inf)
         cascade_hydro = cascade_hydro.set_index("plant_id", drop=False)
 
-        with xr.open_dataarray(snakemake.input.profile_hydro_cascade) as inflow:
-            missing_cascade_profiles = cascade_hydro.index.difference(
-                inflow.indexes["plant"]
+        if modelblocks:
+            # Hydraulic inflow is attached only after electrical clustering.
+            # The StorageUnits are temporary, individually preserved placeholders.
+            inflow_cascade = pd.DataFrame(
+                0.0, index=n.snapshots, columns=cascade_hydro.index
             )
-            if not missing_cascade_profiles.empty:
-                raise ValueError(
-                    "Cascade inflow profile is missing plants: "
-                    + ", ".join(missing_cascade_profiles.astype(str))
+            cascade_hydro.loc[cascade_hydro.carrier.eq("run_of_river"), "max_hours"] = (
+                0.0
+            )
+        else:
+            with xr.open_dataarray(snakemake.input.profile_hydro_cascade) as inflow:
+                missing_cascade_profiles = cascade_hydro.index.difference(
+                    inflow.indexes["plant"]
                 )
+                if not missing_cascade_profiles.empty:
+                    raise ValueError(
+                        "Cascade inflow profile is missing plants: "
+                        + ", ".join(missing_cascade_profiles.astype(str))
+                    )
 
-            inflow_cascade = (
-                inflow.sel(plant=cascade_hydro.index.tolist())
-                .transpose("time", "plant")
-                .to_pandas()
-            )
+                inflow_cascade = (
+                    inflow.sel(plant=cascade_hydro.index.tolist())
+                    .transpose("time", "plant")
+                    .to_pandas()
+                )
     else:
         inflow_cascade = pd.DataFrame(index=inflow_t.index)
 
@@ -1259,7 +1271,9 @@ def attach_hydro(
             f"Added {len(phs)} PHS storage units with {phs['p_nom'].sum() / 1e3:.2f} GW"
         )
 
-    if "reservoir" in carriers and not hydro.empty:
+    if modelblocks and "reservoir" not in carriers and not hydro.empty:
+        hydro = hydro.loc[hydro.carrier.ne("reservoir")]
+    if ("reservoir" in carriers or modelblocks) and not hydro.empty:
         hydro_max_hours = c.get("hydro_max_hours")
         hydro_stats = (
             read_csv_nafix(
@@ -1301,6 +1315,26 @@ def attach_hydro(
             hydro.max_hours > 0, hydro.country.map(max_hours_country)
         ).fillna(hydro_max_hours_default)
 
+        capital_cost = (
+            costs.at["reservoir", "capital_cost"]
+            if c.get("hydro_capital_cost")
+            else 0.0
+        )
+        marginal_cost = costs.at["reservoir", "marginal_cost"]
+        efficiency_dispatch = costs.at["reservoir", "efficiency"]
+        if modelblocks:
+            reservoir = hydro.carrier.ne("run_of_river")
+            hydro_max_hours = hydro_max_hours.where(reservoir, 0.0)
+            capital_cost = pd.Series(capital_cost, index=hydro.index).where(
+                reservoir, costs.at["run_of_river", "capital_cost"]
+            )
+            marginal_cost = pd.Series(marginal_cost, index=hydro.index).where(
+                reservoir, 0.0
+            )
+            efficiency_dispatch = pd.Series(
+                efficiency_dispatch, index=hydro.index
+            ).where(reservoir, hydro.efficiency)
+
         n.add(
             "StorageUnit",
             hydro.index,
@@ -1309,15 +1343,11 @@ def attach_hydro(
             p_nom=hydro["p_nom"],
             p_nom_extendable=False,
             max_hours=hydro_max_hours,
-            capital_cost=(
-                costs.at["reservoir", "capital_cost"]
-                if c.get("hydro_capital_cost")
-                else 0.0
-            ),
-            marginal_cost=costs.at["reservoir", "marginal_cost"],
+            capital_cost=capital_cost,
+            marginal_cost=marginal_cost,
             p_max_pu=1.0,  # dispatch
             p_min_pu=0.0,  # store
-            efficiency_dispatch=costs.at["reservoir", "efficiency"],
+            efficiency_dispatch=efficiency_dispatch,
             efficiency_store=0.0,
             cyclic_state_of_charge=True,
             inflow=inflow_agg[hydro.index],
@@ -1331,7 +1361,7 @@ def attach_hydro(
         if "damheight_m" in hydro.columns:
             n.storage_units.loc[hydro.index, "dam_height_m"] = hydro["damheight_m"]
 
-        if not cascade_hydro.empty:
+        if not cascade_hydro.empty and not modelblocks:
             n.storage_units.loc[cascade_hydro.index, "hydraulic_head_m"] = (
                 resolve_hydraulic_heads(cascade_hydro)
             )
@@ -1529,7 +1559,25 @@ if __name__ == "__main__":
     )
     cascade_plant_ids = set()
     cascade_topology_path = snakemake.input.get("hydro_cascade_topology")
-    if cascade_topology_path:
+    modelblocks = bool(snakemake.input.get("modelblocks_resources"))
+    if modelblocks:
+        from modelblocks_adapters.hydropower.output_adapter import (
+            modelblocks_plant_mapping,
+            select_modelblocks_plants,
+        )
+
+        hydro_config = snakemake.params.renewable["hydro"]
+        selected = select_modelblocks_plants(
+            pd.read_parquet(snakemake.input.modelblocks_resources),
+            pd.read_parquet(snakemake.input.modelblocks_turbines),
+            pd.read_parquet(snakemake.input.modelblocks_transfers),
+            snakemake.config["modules"]["hydropower"]["routing_case"],
+            hydro_config.get("carriers", ["run_of_river", "PHS", "reservoir"]),
+        )
+        mapping = modelblocks_plant_mapping(selected)
+        ppl["plant_id"] = ppl.index.astype(str).map(mapping).fillna("")
+        cascade_plant_ids = set(mapping)
+    elif cascade_topology_path:
         cascade_topology = pd.read_csv(cascade_topology_path)
         validate_cascade_topology(cascade_topology)
 
@@ -1558,6 +1606,7 @@ if __name__ == "__main__":
         snakemake.params.renewable["hydro"]["hydro_min_inflow_pu"],
         cascade_plant_ids=cascade_plant_ids,
         disaggregate_flag=disaggregate_flag,
+        modelblocks=modelblocks,
     )
 
     attach_existing_batteries(

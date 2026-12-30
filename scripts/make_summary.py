@@ -50,7 +50,11 @@ import os
 
 import pandas as pd
 import pypsa
-from _helpers import configure_logging
+from _helpers import (
+    configure_logging,
+    modelblocks_hydro_turbines,
+    modelblocks_water_buses,
+)
 from add_electricity import create_logger, update_transmission_costs
 
 idx = pd.IndexSlice
@@ -141,13 +145,14 @@ def calculate_costs(n, label, costs):
 
 
 def calculate_curtailment(n, label, curtailment):
+    generators = n.generators.loc[~n.generators.bus.isin(modelblocks_water_buses(n))]
     avail = (
         n.generators_t.p_max_pu.multiply(n.generators.p_nom_opt)
         .sum()
-        .groupby(n.generators.carrier)
+        .groupby(generators.carrier)
         .sum()
     )
-    used = n.generators_t.p.sum().groupby(n.generators.carrier).sum()
+    used = n.generators_t.p.sum().groupby(generators.carrier).sum()
 
     curtailment[label] = (((avail - used) / avail) * 100).round(3)
 
@@ -155,32 +160,42 @@ def calculate_curtailment(n, label, curtailment):
 
 
 def calculate_energy(n, label, energy):
+    water = modelblocks_water_buses(n)
+    turbines = modelblocks_hydro_turbines(n)
     for c in n.iterate_components(n.one_port_components | n.branch_components):
         if c.name in {"Generator", "Load", "ShuntImpedance"}:
-            c_energies = (
+            values = (
                 c.pnl.p.multiply(n.snapshot_weightings.generators, axis=0)
                 .sum()
                 .multiply(c.df.sign)
-                .groupby(c.df.carrier)
-                .sum()
             )
         elif c.name in {"StorageUnit", "Store"}:
-            c_energies = (
+            values = (
                 c.pnl.p.multiply(n.snapshot_weightings.stores, axis=0)
                 .sum()
                 .multiply(c.df.sign)
-                .groupby(c.df.carrier)
-                .sum()
             )
         else:
-            c_energies = (
-                (
-                    -c.pnl.p1.multiply(n.snapshot_weightings.generators, axis=0).sum()
-                    - c.pnl.p0.multiply(n.snapshot_weightings.generators, axis=0).sum()
-                )
-                .groupby(c.df.carrier)
-                .sum()
+            values = (
+                -c.pnl.p1.multiply(n.snapshot_weightings.generators, axis=0).sum()
+                - c.pnl.p0.multiply(n.snapshot_weightings.generators, axis=0).sum()
             )
+
+        if c.name in n.one_port_components:
+            values = values.drop(c.df.index[c.df.bus.isin(water)], errors="ignore")
+        elif c.name == "Link":
+            # Water inputs are volume rates, so only electrical turbine output
+            # belongs in an energy summary; internal hydraulic links are excluded.
+            values = values.drop(c.df.index[c.df.bus0.isin(water)], errors="ignore")
+            values = pd.concat(
+                [
+                    values,
+                    -c.pnl.p1[turbines]
+                    .multiply(n.snapshot_weightings.generators, axis=0)
+                    .sum(),
+                ]
+            )
+        c_energies = values.groupby(c.df.carrier).sum()
 
         # fix to avoid missing data
         if c_energies.empty:
@@ -202,10 +217,15 @@ def include_in_summary(summary, multiindexprefix, label, item):
 
 
 def calculate_capacity(n, label, capacity):
+    water = modelblocks_water_buses(n)
+    turbines = modelblocks_hydro_turbines(n)
     for c in n.iterate_components(n.one_port_components):
         if "p_nom_opt" in c.df.columns:
+            assets = c.df.loc[~c.df.bus.isin(water)]
             c_capacities = (
-                abs(c.df.p_nom_opt.multiply(c.df.sign)).groupby(c.df.carrier).sum()
+                abs(assets.p_nom_opt.multiply(assets.sign))
+                .groupby(assets.carrier)
+                .sum()
             )
             capacity = include_in_summary(capacity, [c.list_name], label, c_capacities)
 
@@ -214,7 +234,16 @@ def calculate_capacity(n, label, capacity):
         capacity = include_in_summary(capacity, [c.list_name], label, c_capacities)
 
     for c in n.iterate_components(n.controllable_branch_components):
-        c_capacities = c.df.p_nom_opt.groupby(c.df.carrier).sum()
+        values = c.df.p_nom_opt
+        if c.name == "Link":
+            values = values.loc[~c.df.bus0.isin(water)]
+            values = pd.concat(
+                [
+                    values,
+                    c.df.loc[turbines, "p_nom_opt"] * c.df.loc[turbines, "efficiency"],
+                ]
+            )
+        c_capacities = values.groupby(c.df.carrier).sum()
         capacity = include_in_summary(capacity, [c.list_name], label, c_capacities)
 
     return capacity
@@ -374,6 +403,7 @@ def calculate_prices(n, label, prices):
         "", "electricity"
     )
 
+    bus_type = bus_type.drop(modelblocks_water_buses(n))
     prices = prices.reindex(prices.index.union(bus_type.value_counts().index))
 
     logger.warning("Prices are time-averaged, not load-weighted")
@@ -502,7 +532,12 @@ def make_summaries(networks_dict, inputs, country="all"):
             continue
 
         if country != "all":
-            n = n[n.buses.country == country]
+            # Keep hydraulic buses so the electrical turbine links survive
+            # country selection; water-only quantities are excluded below.
+            n = n[
+                (n.buses.country == country)
+                | n.buses.index.isin(modelblocks_water_buses(n))
+            ]
 
         costs = pd.read_csv(inputs.tech_costs, index_col=0)
         update_transmission_costs(n, costs, simple_hvdc_costs=False)

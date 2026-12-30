@@ -31,7 +31,14 @@ import numpy as np
 import pandas as pd
 import pypsa
 import xarray as xr
-from _helpers import create_logger, mock_snakemake, read_csv_nafix, to_csv_nafix
+from _helpers import (
+    create_logger,
+    mock_snakemake,
+    modelblocks_hydro_turbines,
+    modelblocks_water_buses,
+    read_csv_nafix,
+    to_csv_nafix,
+)
 from build_test_configs import create_test_config
 from shapely.validation import make_valid
 
@@ -292,8 +299,10 @@ def collect_network_stats(network_rule, scenario_config):
         lines_length = float((n.lines.length * n.lines.num_parallel).sum())
 
         lines_capacity = float(n.lines.s_nom.sum())
-        buses_number = int(n.buses.shape[0])
-        buses_number_dc = (n.buses.carrier != "AC").sum()
+        water = modelblocks_water_buses(n)
+        buses = n.buses.drop(water)
+        buses_number = int(buses.shape[0])
+        buses_number_dc = (buses.carrier != "AC").sum()
 
         network_stats = pd.DataFrame(
             [[buses_number, buses_number_dc, lines_length, lines_capacity]],
@@ -309,8 +318,18 @@ def collect_network_stats(network_rule, scenario_config):
         )
 
         gen_stats = pd.concat(
-            [capacity_stats(n.generators), capacity_stats(n.storage_units)], axis=0
+            [
+                capacity_stats(n.generators.loc[~n.generators.bus.isin(water)]),
+                capacity_stats(n.storage_units),
+            ],
+            axis=0,
         )
+        turbines = n.links.loc[modelblocks_hydro_turbines(n)]
+        if not turbines.empty:
+            turbine_capacity = (
+                (turbines.p_nom * turbines.efficiency).groupby(turbines.carrier).sum()
+            )
+            gen_stats = pd.concat([gen_stats, turbine_capacity]).groupby(level=0).sum()
 
         # add demand to statistics
         tot_demand = float(n.loads_t.p_set.sum(axis=1).mean()) * 8760

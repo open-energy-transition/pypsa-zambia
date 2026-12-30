@@ -427,8 +427,42 @@ if __name__ == "__main__":
 
     # Cascade plants are preserved as StorageUnits through simplification and
     # clustering, then materialized here into the explicit hydraulic network.
+    native_timestep = None
     cascade_topology_path = snakemake.input.get("hydro_cascade_topology")
-    if cascade_topology_path:
+    if snakemake.input.get("modelblocks_resources"):
+        from modelblocks_adapters.hydropower.output_adapter import (
+            materialize_modelblocks_cascade,
+            modelblocks_plant_mapping,
+            select_modelblocks_plants,
+        )
+
+        hydro = snakemake.config["renewable"]["hydro"]
+        mb = snakemake.config["modules"]["hydropower"]
+        resources = pd.read_parquet(snakemake.input.modelblocks_resources)
+        turbines = pd.read_parquet(snakemake.input.modelblocks_turbines)
+        transfers = pd.read_parquet(snakemake.input.modelblocks_transfers)
+        selected = select_modelblocks_plants(
+            resources,
+            turbines,
+            transfers,
+            mb["routing_case"],
+            hydro.get("carriers", ["run_of_river", "PHS", "reservoir"]),
+        )
+        if len(selected):
+            inflow = pd.read_parquet(snakemake.input.modelblocks_local_inflow)
+            native_timestep = inflow.attrs["timestep_seconds"]
+            materialize_modelblocks_cascade(
+                n,
+                resources,
+                turbines,
+                transfers,
+                inflow,
+                modelblocks_plant_mapping(selected),
+                mb["routing_case"],
+                hydro.get("multiplier", 1.0),
+                mb["cyclic_delay"],
+            )
+    elif cascade_topology_path:
         cascade_topology = pd.read_csv(cascade_topology_path)
         materialize_cascade_storage_units(
             n,
@@ -445,4 +479,6 @@ if __name__ == "__main__":
     add_nice_carrier_names(n, config=snakemake.config)
 
     n.meta = dict(snakemake.config, **dict(wildcards=dict(snakemake.wildcards)))
+    if native_timestep is not None:
+        n.meta["modelblocks_hydro_timestep_seconds"] = native_timestep
     n.export_to_netcdf(snakemake.output[0])

@@ -12,6 +12,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+* Add an optional ModelBlocks hydropower backend with shared hydraulic resources and explicit water-volume routing. [PR #519](https://github.com/open-energy-transition/pypsa-zambia/pull/519).
+
 * Establish a common ModelBlocks integration convention using native Snakemake modules, release-pinned configurations and module-specific adapters. [PR #518](https://github.com/open-energy-transition/pypsa-zambia/pull/518).
 
 * Align hydropower network carriers with PyPSA-Earth and PyPSA-Eur, including cascading reservoirs and ERB generation references. Rename `ror` to `run_of_river` and reservoir `hydro` to `reservoir`, retaining source cost names and `PHS`. Legacy carrier selections, clustering features and plotting settings are migrated with deprecation warnings. Update external result processing and rebuild previously generated networks. [PR #517](https://github.com/open-energy-transition/pypsa-zambia/pull/517), [PyPSA-Earth PR #2231](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2231).
