@@ -12,17 +12,29 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### New Features and Major Changes
 
+*
+
+### Minor Changes and bug-fixing
+
+*
+
+# PyPSA-Zambia v0.6
+
+### New Features and Major Changes
+
+* Automate upload datasets to Zenodo storage[PR #476](https://github.com/open-energy-transition/pypsa-zambia/pull/476)
+
 * Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
 
 * Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
+
+* Merge upstream changes from PyPSA-Earth [PR #471](https://github.com/open-energy-transition/pypsa-zambia/pull/471), [PR #480](https://github.com/open-energy-transition/pypsa-zambia/pull/480) and [PR #511](https://github.com/open-energy-transition/pypsa-zambia/pull/511)
 
 * Add automatic cascading-hydropower topology generation from HydroBASINS, including downstream connectivity, ambiguity reporting, and estimated travel times [PR #477](https://github.com/open-energy-transition/pypsa-zambia/pull/477).
 
 * Add support for cascading hydropower with explicit reservoir routing, travel-time delays, and local catchment inflows [PR #455](https://github.com/open-energy-transition/pypsa-zambia/pull/455).
 
-* Increase stability of data retrieval by moving demandcast and data bundle to retrieve smk rule #411
- [PR #411](https://github.com/open-energy-transition/pypsa-zambia/pull/411) and #423
- [PR #423](https://github.com/open-energy-transition/pypsa-zambia/pull/423)
+* Add country-specific base voltages. `electricity.base_voltage` must now be a mapping with a `default` value and optional country overrides; a single number raises an error [PR #435](https://github.com/open-energy-transition/pypsa-zambia/pull/435).
 
 ### Minor Changes and bug-fixing
 
@@ -52,6 +64,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 
 ### New Features and Major Changes from upstream
+
+* Fix load shedding cost conversion for non-EUR currencies [PR #2155](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2155)
 
 * Fix the alignment of heat demand, solar thermal availability and heat pump COP profiles with network snapshots at reduced temporal resolutions [PR #2184](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2184)
 
@@ -185,6 +199,10 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Enhances CI stability by dropping unnecessary artifact download and downloading EDGAR data from temporary storage [PR #2212](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2212)
 
+* Drop duplication of logging to console [PR #2025](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2025)
+
+* Preserve power plant specific efficiencies instead of overwriting these with technology data default values from the cost table in `add_electricity.py` (applicable for custom_powerplants.csv and power plants from powerplantmatching) [PR #2057](https://github.com/pypsa-meets-earth/pypsa-earth/pull/2057)
+
 # PyPSA-Zambia v0.5
 
 ### New Features and Major Changes
@@ -209,8 +227,6 @@ This part of documentation collects descriptive release notes to capture the mai
 
 
 ### Minor Changes and bug-fixing
-
-* Automate upload datasets to Zenodo storage[PR #476](https://github.com/open-energy-transition/pypsa-zambia/pull/476)
 
 * Amend missed release notes and update reference objectives [PR #447](https://github.com/open-energy-transition/pypsa-zambia/pull/447)
 
