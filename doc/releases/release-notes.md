@@ -30,10 +30,6 @@ This part of documentation collects descriptive release notes to capture the mai
 
 * Add support for cascading hydropower with explicit reservoir routing, travel-time delays, and local catchment inflows [PR #455](https://github.com/open-energy-transition/pypsa-zambia/pull/455).
 
-* Increase stability of data retrieval by moving demandcast and data bundle to retrieve smk rule #411
- [PR #411](https://github.com/open-energy-transition/pypsa-zambia/pull/411) and #423
- [PR #423](https://github.com/open-energy-transition/pypsa-zambia/pull/423)
-
 ### Minor Changes and bug-fixing
 
 * Use a common hydraulic power conversion with standard gravity (9.80665 m/s²) and water density at 20 °C (998.2 kg/m³) for GloFAS profiles, potential and cascade inflows [PR #512](https://github.com/open-energy-transition/pypsa-zambia/pull/512).
