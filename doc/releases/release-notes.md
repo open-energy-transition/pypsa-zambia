@@ -26,6 +26,8 @@ This part of documentation collects descriptive release notes to capture the mai
 
 ### Minor Changes and bug-fixing
 
+* Use a common hydraulic power conversion with standard gravity (9.80665 m/s²) and water density at 20 °C (998.2 kg/m³) for GloFAS profiles, potential and cascade inflows [PR #512](https://github.com/open-energy-transition/pypsa-zambia/pull/512).
+
 * Speed up the Zambia CI by caching cached-http downloads across runs and operating systems, and drop the racy artifact re-download step from `test_zambia.yml` [PR #524](https://github.com/open-energy-transition/pypsa-zambia/pull/524).
 
 * Run macOS CI weekly and on manual dispatch only to circumvent CI failing due to unavailable runners [PR #526](https://github.com/open-energy-transition/pypsa-zambia/pull/526).
