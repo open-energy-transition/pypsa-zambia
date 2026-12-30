@@ -21,7 +21,7 @@ This part of documentation collects descriptive release notes to capture the mai
 # PyPSA-Zambia v0.6
 
 ### New Features and Major Changes
-
+* Add country-specific base voltages. `electricity.base_voltage` must now be a mapping with a `default` value and optional country overrides; a single number raises an error [PR #435](https://github.com/open-energy-transition/pypsa-zambia/pull/435).
 * Introduce optional hydrological GloFAS grid-cell selection based on upstream catchment area compatibility for conventional hydropower, hydro potential and cascading hydropower, preserving geographical nearest-cell matching by default [PR #506](https://github.com/open-energy-transition/pypsa-zambia/pull/506).
 
 * Add optional direct interconnector filtering, year-specific transfer capacities based on the Zambia IRP, and seasonal import/export profiles based on ERB statistics [PR #499](https://github.com/open-energy-transition/pypsa-zambia/pull/499).
